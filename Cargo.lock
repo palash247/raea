@@ -15050,6 +15050,7 @@ dependencies = [
  "raea-sys-look",
  "raea-sys-matchmove",
  "raea-sys-material",
+ "raea-sys-memtally",
  "raea-sys-meshseq",
  "raea-sys-page",
  "raea-sys-parity",
@@ -16422,6 +16423,13 @@ dependencies = [
 [[package]]
 name = "raea-sys-measure"
 version = "0.1.0"
+
+[[package]]
+name = "raea-sys-memtally"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+]
 
 [[package]]
 name = "raea-sys-mesh"

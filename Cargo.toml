@@ -30,6 +30,7 @@ members = [
     "systems/phase",
     "systems/shader/wgsl",
     "systems/sampler",
+    "systems/memtally",
     "systems/parity",
     "systems/shader",
     "systems/three-shader",

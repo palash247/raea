@@ -48,6 +48,7 @@ raea-sys-framepass = { path = "../../systems/framepass" }
 raea-sys-compute = { path = "../../systems/compute" }
 raea-sys-phase = { path = "../../systems/phase" }
 raea-sys-sampler = { path = "../../systems/sampler" }
+raea-sys-memtally = { path = "../../systems/memtally" }
 raea-sys-parity = { path = "../../systems/parity" }
 raea-sys-shader = { path = "../../systems/shader" }
 # three.js's shaders: a ShaderMaterial's GLSL and a node material's WGSL (docs/r3f.feature R3F11)
