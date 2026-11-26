@@ -113,6 +113,26 @@ fn hash_props(m: &Map<String, Value>, h: &mut impl Hasher, take: impl Fn(&str) -
 /// maps and modes, its words and their glyphs, a model's file). Two frames of a part with the same number make the
 /// same kept columns.
 pub fn spawn_sig(it: &Item) -> u64 {
+    sig(it, false)
+}
+
+/// A standard material's maps whose picture a render swaps frame by frame (raea-sys-material's SwappedMaps,
+/// docs/render-memory.feature RM6): a change of picture keys the map's column instead of cutting the part's track.
+/// The packed roughness and metalness maps are one texture made from two pictures, so they still cut.
+pub const SWAPPED_MAPS: [(&str, &str); 5] = [("map", "map"), ("normalMap", "normal_map"), ("metallicRoughnessMap", "mr_map"), ("aoMap", "ao_map"), ("emissiveMap", "emissive_map")];
+
+/// Whether a part's standard material takes its pictures frame by frame in a render (SWAPPED_MAPS): a plain
+/// standard or physical surface, none of the surfaces built over it (a grid, paint, wear, a procedural pattern, a
+/// shader), whose maps are made into their own material once.
+pub fn swaps_maps(it: &Item) -> bool {
+    let Some(m) = &it.material else { return false };
+    matches!(&*m.kind, "MeshStandardMaterial" | "MeshPhysicalMaterial")
+        && !["grid", "paint", "wear", "procedural", "shader", "toon"].iter().any(|k| m.props.contains_key(*k))
+        && !["shader", "three", "surface"].iter().any(|k| it.props.contains_key(*k))
+}
+
+/// spawn_sig, with `swapped`: a swapped map's picture left out (whether it has one still counts), as a render keys it
+fn sig(it: &Item, swapped: bool) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     it.kind.hash(&mut h);
     match it.kind {
@@ -120,9 +140,14 @@ pub fn spawn_sig(it: &Item) -> u64 {
             it.shape.hash(&mut h);
             if let Some(m) = &it.material {
                 m.kind.hash(&mut h);
+                let swap = swapped && swaps_maps(it);
+                let picture = |k: &str| swap && SWAPPED_MAPS.iter().any(|(p, _)| *p == k) && m.props.get(k).and_then(Value::as_str).is_some_and(|s| !s.starts_with("render:"));
                 // a three.js shader's spec is its uniforms and its source, the one keyed and the other its identity
                 if &*m.kind != "ThreeShaderMaterial" {
-                    hash_props(&m.props, &mut h, |k| !MAT_LIVE.contains(&k));
+                    hash_props(&m.props, &mut h, |k| !MAT_LIVE.contains(&k) && !picture(k));
+                }
+                for (p, _) in SWAPPED_MAPS.iter().filter(|(p, _)| picture(p)) {
+                    p.hash(&mut h);
                 }
             }
             hash_props(&it.props, &mut h, |k| MESH_KEPT.contains(&k));
@@ -161,7 +186,8 @@ pub fn split_kept(tracks: Vec<(String, Vec<Option<Item>>)>) -> Vec<(String, Vec<
         let mut runs: Vec<(u64, Vec<Option<Item>>)> = Vec::new();
         for (i, slot) in track.into_iter().enumerate() {
             let Some(it) = slot else { continue };
-            let s = spawn_sig(&it);
+            // a render keys a swapped map's picture (SWAPPED_MAPS) rather than cutting for it
+            let s = sig(&it, true);
             if runs.last().is_none_or(|(r, _)| *r != s) {
                 runs.push((s, vec![None; n]));
             }

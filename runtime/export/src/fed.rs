@@ -268,6 +268,8 @@ pub(crate) fn render_fed(app: &mut App, js: &Path, w: u32, h: u32, fps: f64, tot
             if programmed && !restepped && raea_runtime_page::VIEW_BOX.lock().unwrap().is_some() {
                 restepped = true;
                 if let Some(p) = scene_program_checked(js, &dir, total, Some(wanted))? {
+                    // RM2: the first engine let go before the second opens, so the render never holds two 3D worlds
+                    cx.scene3d = None;
                     cx.scene3d = Some(raea_render::engine::Engine::new_live(&p, &raea_render::inserted_of(&p), &dir)?);
                     if let Some(m) = cx.manifest.as_mut() {
                         m.pop();

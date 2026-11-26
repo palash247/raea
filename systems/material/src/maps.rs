@@ -26,13 +26,25 @@ pub enum MapKind {
 pub fn map_image(pic: image::RgbaImage, kind: MapKind, repeat: bool, sampling: Option<&raea_sys_sampler::Sampling>) -> Image {
     let (w, h) = pic.dimensions();
     let srgb = kind == MapKind::Colour;
-    let (data, levels) = mips_rgba8(pic.into_raw(), w, h, srgb);
+    // RM9: block-compressed (BC7) where the GPU reads it, a quarter of RGBA8's bytes; else RGBA8 with its mips
+    let (data, levels, format, w, h) = match bc7_chain(&pic, srgb) {
+        Some((data, levels, bw, bh)) => (data, levels, if srgb { TextureFormat::Bc7RgbaUnormSrgb } else { TextureFormat::Bc7RgbaUnorm }, bw, bh),
+        None => {
+            let (data, levels) = mips_rgba8(pic.into_raw(), w, h, srgb);
+            (data, levels, if srgb { TextureFormat::Rgba8UnormSrgb } else { TextureFormat::Rgba8Unorm }, w, h)
+        }
+    };
     let mut img = Image::new(
         bevy::render::render_resource::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
         bevy::render::render_resource::TextureDimension::D2,
         data,
-        if srgb { TextureFormat::Rgba8UnormSrgb } else { TextureFormat::Rgba8Unorm },
-        bevy::asset::RenderAssetUsages::default(),
+        format,
+        // RM1 (docs/render-memory.feature): the GPU's copy alone. Nothing on the CPU reads a material's map once it's
+        // made (its mips are made here; texture arrays are raea-sys-sampler's own pictures), and the main-world copy
+        // was the whole picture again for the render's length: 2.4 GB of halcyon r109's 21.5 as a sequence, where every
+        // frame's pool maps (96 of each) are loaded at its start
+        // RAEA_KEEP_CPU_ASSETS=1 keeps the main-world copy too (the A/B control, or a reader found to need it)
+        if std::env::var_os("RAEA_KEEP_CPU_ASSETS").is_some() { bevy::asset::RenderAssetUsages::default() } else { bevy::asset::RenderAssetUsages::RENDER_WORLD },
     );
     img.texture_descriptor.mip_level_count = levels;
     let address = if repeat { bevy::image::ImageAddressMode::Repeat } else { bevy::image::ImageAddressMode::ClampToEdge };
@@ -48,6 +60,115 @@ pub fn map_image(pic: image::RgbaImage, kind: MapKind, repeat: bool, sampling: O
         None => d,
     });
     img
+}
+
+/// Whether the device samples BC textures (wgpu's TEXTURE_COMPRESSION_BC): set by the engine from its RenderDevice
+/// before an edit's maps are made (set_block_compression); off until then, so a map is RGBA8 where nothing said.
+static BLOCK_COMPRESSION: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The device's answer for BC textures, given once it's made.
+pub fn set_block_compression(on: bool) {
+    BLOCK_COMPRESSION.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// A map as BC7 with its mip chain (docs/render-memory.feature RM9): 16 bytes for each 4x4 texels, a quarter of
+/// RGBA8's, on the GPU and in the bandwidth every sample reads. halcyon r109's 87 maps were 733 MB as RGBA8. BC7 keeps
+/// all four channels, so a normal map or a metallic-roughness map is read as it was by Bevy's shaders and Solari's.
+/// Encoded once (Intel's ISPC kernels, intel_tex_2, on every core) and kept in raea's caches by the picture's content
+/// (maps/NAME.bc7), so a later run reads the blocks and makes no mips. BC's blocks need each side of the base level a
+/// multiple of 4, so a picture that isn't is resampled to the next one up (8775 texels to 8776: the picture still
+/// runs 0 to 1 across the part, so nothing moves; halcyon's two widest surfaces, 8775 and 5849 across, were 223 MB
+/// of RGBA8 for this alone). The blocks and the size they're for; None where the device has no BC, or RAEA_NO_BC=1
+/// (the A/B control).
+fn bc7_chain(pic: &image::RgbaImage, srgb: bool) -> Option<(Vec<u8>, u32, u32, u32)> {
+    let (w0, h0) = pic.dimensions();
+    if !BLOCK_COMPRESSION.load(std::sync::atomic::Ordering::Relaxed) || std::env::var_os("RAEA_NO_BC").is_some() || w0 == 0 || h0 == 0 {
+        return None;
+    }
+    let (w, h) = (w0.next_multiple_of(4), h0.next_multiple_of(4));
+    let mut hasher = blake3::Hasher::new();
+    hasher.update(&[srgb as u8, 1]); // 1: this encoding (opaque or alpha basic, box mips); bump to make them again
+    hasher.update(&w.to_le_bytes());
+    hasher.update(&h.to_le_bytes());
+    hasher.update(&w0.to_le_bytes());
+    hasher.update(&h0.to_le_bytes());
+    hasher.update(pic.as_raw());
+    let name = hasher.finalize().to_hex();
+    let dir = raea_io_home::caches().map(|c| c.join("maps"));
+    let path = dir.as_ref().map(|d| d.join(format!("{}.bc7", &name.as_str()[..32])));
+    let levels = 32 - w.max(h).leading_zeros();
+    let size: usize = (0..levels).map(|l| (((w >> l).max(1) + 3) / 4 * (((h >> l).max(1) + 3) / 4) * 16) as usize).sum();
+    if let Some(p) = &path
+        && let Ok(b) = std::fs::read(p)
+        && b.len() == size
+    {
+        return Some((b, levels, w, h));
+    }
+    let resized;
+    let pic = if (w, h) == (w0, h0) {
+        pic
+    } else {
+        resized = image::imageops::resize(pic, w, h, image::imageops::FilterType::CatmullRom);
+        &resized
+    };
+    let opaque = pic.as_raw().chunks_exact(4).all(|p| p[3] == 255);
+    let settings = if opaque { intel_tex_2::bc7::opaque_basic_settings() } else { intel_tex_2::bc7::alpha_basic_settings() };
+    let (data, mip_levels) = mips_rgba8(pic.as_raw().clone(), w, h, srgb);
+    if mip_levels != levels {
+        return None;
+    }
+    let mut out = Vec::with_capacity(size);
+    let mut at = 0usize;
+    for l in 0..levels {
+        let (lw, lh) = ((w >> l).max(1), (h >> l).max(1));
+        let texels = &data[at..at + (lw * lh * 4) as usize];
+        at += (lw * lh * 4) as usize;
+        out.extend_from_slice(&bc7_level(&settings, texels, lw, lh));
+    }
+    if out.len() != size {
+        return None;
+    }
+    if let (Some(d), Some(p)) = (&dir, &path) {
+        let part = d.join(format!(".{}.{}.part", &name.as_str()[..32], std::process::id()));
+        let _ = std::fs::create_dir_all(d).and_then(|_| std::fs::write(&part, &out)).and_then(|_| std::fs::rename(&part, p));
+    }
+    Some((out, levels, w, h))
+}
+
+/// One mip level's BC7 blocks, row by row of blocks: a level under 4 texels a side padded out by its edge texels, and
+/// a big one cut into bands of block rows encoded on as many threads as there are cores.
+fn bc7_level(settings: &intel_tex_2::bc7::EncodeSettings, texels: &[u8], w: u32, h: u32) -> Vec<u8> {
+    let (pw, ph) = ((w + 3) / 4 * 4, (h + 3) / 4 * 4);
+    let padded: std::borrow::Cow<[u8]> = if (pw, ph) == (w, h) {
+        std::borrow::Cow::Borrowed(texels)
+    } else {
+        let mut p = vec![0u8; (pw * ph * 4) as usize];
+        for y in 0..ph {
+            for x in 0..pw {
+                let s = (((y.min(h - 1)) * w + x.min(w - 1)) * 4) as usize;
+                let d = ((y * pw + x) * 4) as usize;
+                p[d..d + 4].copy_from_slice(&texels[s..s + 4]);
+            }
+        }
+        std::borrow::Cow::Owned(p)
+    };
+    let block_rows = ph / 4;
+    let row_bytes = (pw / 4 * 16) as usize;
+    let mut out = vec![0u8; block_rows as usize * row_bytes];
+    let threads = std::thread::available_parallelism().map(|n| n.get() as u32).unwrap_or(4).min(block_rows).max(1);
+    let band = block_rows.div_ceil(threads);
+    std::thread::scope(|sc| {
+        for (i, chunk) in out.chunks_mut(band as usize * row_bytes).enumerate() {
+            let y0 = i as u32 * band * 4;
+            let rows = (chunk.len() / row_bytes) as u32 * 4;
+            let src = &padded[(y0 * pw * 4) as usize..((y0 + rows) * pw * 4) as usize];
+            sc.spawn(move || {
+                let surface = intel_tex_2::RgbaSurface { data: src, width: pw, height: rows, stride: pw * 4 };
+                intel_tex_2::bc7::compress_blocks_into(settings, &surface, chunk);
+            });
+        }
+    });
+    out
 }
 
 /// RGBA8 texels with every mip level after them (2x2 box averages; in linear light when `srgb`): the data and the
@@ -484,5 +605,25 @@ mod screen_map_tests {
         let m = material(&mut world, &t, &[], Path::new(".")).unwrap();
         let drawn = RenderImages::image(&mut world, "render:fbo:64x32", None).unwrap();
         assert_eq!(m.base_color_texture, Some(drawn));
+    }
+
+    /// RM9: a map's BC7 chain is 16 bytes a block on every level (a level under 4 texels a side is one block), is
+    /// the same blocks read back from the cache, and a picture whose sides aren't multiples of 4 is resampled to whole blocks
+    #[test]
+    fn a_map_is_bc7_with_its_mips_and_read_back_the_same() {
+        super::set_block_compression(true);
+        let pic = image::RgbaImage::from_fn(64, 16, |x, y| image::Rgba([(x * 4) as u8, (y * 16) as u8, ((x ^ y) * 9) as u8, 255]));
+        let Some((a, levels, ..)) = super::bc7_chain(&pic, true) else { panic!("no BC7 chain") };
+        assert_eq!(levels, 7, "64x16 to 1x1");
+        // 16x4 blocks, 8x2, 4x1, 2x1, 1x1, 1x1, 1x1
+        assert_eq!(a.len(), (64 + 16 + 4 + 2 + 1 + 1 + 1) * 16);
+        let (b, ..) = super::bc7_chain(&pic, true).unwrap();
+        assert_eq!(a, b, "the kept blocks are the ones made");
+        let odd = image::RgbaImage::from_pixel(30, 15, image::Rgba([9, 9, 9, 255]));
+        let (_, _, w, h) = super::bc7_chain(&odd, false).unwrap();
+        assert_eq!((w, h), (32, 16), "resampled up to whole blocks");
+        let img = super::map_image(pic, super::MapKind::Data, true, None);
+        assert_eq!(img.texture_descriptor.format, TextureFormat::Bc7RgbaUnorm);
+        assert_eq!(img.texture_descriptor.mip_level_count, 7);
     }
 }

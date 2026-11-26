@@ -337,6 +337,8 @@ pub(crate) fn render_bundle_with(js: &Path, dir: &Path, out: &Path, wanted: Opti
             if i == 0 && programmed && raea_runtime_page::VIEW_BOX.lock().unwrap().is_some() {
                 let upto = wanted.iter().max().map_or(0, |m| m + 1);
                 if let Some(p) = scene_program_checked(js, dir, upto, Some(&wanted))? {
+                    // RM2: the first engine let go before the second opens, so the render never holds two 3D worlds
+                    cx.scene3d = None;
                     cx.scene3d = Some(aov_on(raea_render::engine::Engine::new_live(&p, &raea_render::inserted_of(&p), dir)?));
                     px = bevy_over_3d(app.world_mut(), pg, &mut cx, fps)?;
                 }

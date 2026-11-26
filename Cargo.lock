@@ -8491,6 +8491,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "intel_tex_2"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7980d359170e7da4bc2421aa74c49d338a3153313e006d732a3430f1af375a60"
+dependencies = [
+ "ispc_rt",
+]
+
+[[package]]
 name = "interpolate_name"
 version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8572,6 +8581,16 @@ name = "is_terminal_polyfill"
 version = "1.70.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a6cb138bb79a146c1bd460005623e142ef0181e3d0219cb493e02f7d08a35695"
+
+[[package]]
+name = "ispc_rt"
+version = "2.0.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a396f76fd253fab9945bb4c6080f515d0c4036bc30219462d199b58886fd37b4"
+dependencies = [
+ "libc",
+ "num_cpus",
+]
 
 [[package]]
 name = "itertools"
@@ -14470,6 +14489,7 @@ version = "0.1.0"
 name = "raea-core-shape"
 version = "0.1.0"
 dependencies = [
+ "blake3",
  "manifold-rust",
  "raea-core-fonts",
  "raea-core-grow",
@@ -15639,6 +15659,7 @@ dependencies = [
  "raea-core-alloc",
  "raea-core-animate",
  "raea-core-scene",
+ "raea-core-shape",
  "raea-core-wire",
  "raea-io-assets",
  "raea-io-media",
@@ -15663,6 +15684,7 @@ dependencies = [
  "raea-sys-light-meter",
  "raea-sys-page",
  "serde_json",
+ "xxhash-rust",
 ]
 
 [[package]]
@@ -16408,9 +16430,12 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "bevy",
+ "blake3",
  "image",
+ "intel_tex_2",
  "raea-core-program",
  "raea-core-shape",
+ "raea-io-home",
  "raea-io-net",
  "raea-io-trace",
  "raea-sys-frame",

@@ -112,10 +112,20 @@ fn render_tally(app: u32) -> impl FnMut(Res<bevy::render::render_asset::RenderAs
             }
         }
         let (mut inn, mut ibytes) = (0u64, 0u64);
+        let mut each: Vec<(u64, String)> = Vec::new();
         for (_, i) in images.iter() {
             inn += 1;
-            ibytes += texture_bytes(&i.texture_descriptor);
+            let d = &i.texture_descriptor;
+            let b = texture_bytes(d);
+            ibytes += b;
+            each.push((b, format!("{}x{}x{} {:?} mips {}{}", d.size.width, d.size.height, d.size.depth_or_array_layers, d.format, d.mip_level_count, d.label.map(|l| format!(" ({l})")).unwrap_or_default())));
         }
         eprintln!("mem_assets app {app} render: meshes {mn} {:.1} MB, images {inn} {:.1} MB", mb(mbytes), mb(ibytes));
+        // the biggest images, by what they are: which ones to make smaller next
+        each.sort_by(|a, b| b.0.cmp(&a.0));
+        let top: Vec<String> = each.iter().take(12).map(|(b, what)| format!("{:.1} MB {what}", mb(*b))).collect();
+        if !top.is_empty() {
+            eprintln!("mem_images app {app} render, biggest: {}", top.join("; "));
+        }
     }
 }

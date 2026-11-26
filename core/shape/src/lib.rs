@@ -36,7 +36,7 @@ mod parse;
 mod sphere;
 pub use sphere::{SphereOf, cuboid_of, cylinder_of, plane_of, sphere_of};
 
-pub use buffer::{buffer_tris, export_tris};
+pub use buffer::{buffer_json, buffer_tris, export_tris, kept_buffer, KEEP_BUFFER_AT};
 pub use mesh::{export, from_mesh, read_glb, read_obj, to_mesh};
 
 use std::collections::HashMap;
@@ -250,7 +250,7 @@ pub fn cached(expr: &str) -> Result<std::sync::Arc<Tris>, String> {
     }
     // a buffer mesh's own triangles (buffer.rs): data already, so nothing is kept on disk for it
     if let Some(b) = expr.strip_prefix("buffer:") {
-        let t = std::sync::Arc::new(buffer_tris(b)?.0);
+        let t = std::sync::Arc::new(buffer_tris(&buffer_json(b)?)?.0);
         cache.lock().unwrap().hold(expr, &t);
         return Ok(t);
     }
