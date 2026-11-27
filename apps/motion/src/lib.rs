@@ -64,8 +64,13 @@ pub fn motion(args: &[String]) -> R<String> {
         Some(_) => number(args, "--frames", 150.0)? as usize,
         None => (number(args, "--seconds", 5.0)? * 30.0).round() as usize,
     };
-    if !(2..=600).contains(&frames) {
-        return Err(format!("a clip is 2 to 600 frames (20 s at 30 a second), asked {frames}"));
+    // Kimodo's own limit (its docs, key_concepts/limitations.md): past 10 s a clip drifts and breaks up (11-27: a
+    // 12.3 s talk clip's feet spread 47 -> 69 cm, shoulders rose 9 cm, the last half second glitched)
+    if !(2..=300).contains(&frames) {
+        return Err(format!(
+            "a clip is 2 to 300 frames (10 s at 30 a second, Kimodo's limit: longer clips drift and break up), asked {frames}; \
+             for longer, make 10 s clips one after another, each from --keys holding the last frames of the one before"
+        ));
     }
     let constraints = match &keys {
         Some(p) => Some(serde_json::from_str::<serde_json::Value>(&std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"))?).map_err(|e| format!("{p}: {e}"))?),
