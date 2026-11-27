@@ -105,6 +105,8 @@ members = [
     "systems/a11y",
     "systems/bake",
     "systems/contact",
+    "systems/notice",
+    "systems/motionfaults",
     "systems/light-meter",
     "systems/measure",
     "systems/canvas",

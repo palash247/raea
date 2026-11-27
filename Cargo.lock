@@ -13986,13 +13986,17 @@ version = "0.1.0"
 dependencies = [
  "bevy",
  "dunce",
+ "image",
  "raea-core-facts",
  "raea-core-scene",
  "raea-runtime-bundle",
  "raea-runtime-export",
  "raea-runtime-lod-plan",
+ "raea-sys-body",
  "raea-sys-contact",
  "raea-sys-light-meter",
+ "raea-sys-motionfaults",
+ "raea-sys-notice",
  "raea-sys-stage",
  "serde_json",
 ]
@@ -15396,6 +15400,7 @@ dependencies = [
  "raea-core-scene",
  "raea-runtime-lod-plan",
  "raea-sys-contact",
+ "raea-sys-notice",
  "raea-sys-stage",
  "serde_json",
 ]
@@ -16494,6 +16499,25 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "mlx-rs",
+]
+
+[[package]]
+name = "raea-sys-motionfaults"
+version = "0.1.0"
+dependencies = [
+ "glam 0.33.12",
+ "raea-sys-body",
+ "serde_json",
+]
+
+[[package]]
+name = "raea-sys-notice"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "raea-core-scene",
+ "raea-io-home",
+ "serde_json",
 ]
 
 [[package]]
