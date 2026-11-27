@@ -217,6 +217,19 @@ Feature: Notice: a 3D scene's faults judged as a viewer of the shot would see th
     Two scenes it couldn't judge: the motel's whole exterior block (motel.tsx block-wide) made no progress in 8 minutes,
     and a plain render of that view ran past 8 minutes too: the time is the block's own shapes being built
     (raea_core_shape, sampled), then the lint's rest test, not the judge; anchor-tenant's tvroom throws before its first frame
+    Then six of gambit's interiors (drugstore, baker, grocer, butcher, bank, department store), each likely fault ringed
+    on its render (`--ask N --dry`) and called from a look: 41 verdicts, 3 real (the grocer's till and coffee mill 30 mm
+    over the counter, which show a dark slot under them; the drugstore's scale jammed into the till) and 38 fine (tills
+    and cake cases 10 mm up, which read as seated at 3.4 m; a prop's own parts pressed into each other, like a barrel's
+    lid, a sign's plate, a desk's top or meat on its tray; hanging lamps "in the air" on their rods; a dress form on its
+    pole). The judge as it stood (22 verdicts, none from gambit) had called nearly all 41 faults, about 2 right: what
+    it had learned from a motel didn't carry to a Berlin shop. Refitted on all 63 (14 real, 49 fine, 3 projects, 13
+    shots), with each gambit shop left out and then judged: 34 of 41 right (a Python replay of the fit, every shot
+    held out in turn: 50 of 63). What it still gets wrong: floats by size (10 mm fine, 30 mm real, a 4 mm hat real;
+    seven verdicts don't fix a line, and the word "till" learned "fine" from the tills' shared faces), and the
+    drugstore's scale, whose seam is truly hidden (it enters the till's far face) though the jam shows. Tried in the
+    replay and not kept, none beating the fit as it stands by more than a verdict: the gap alone for floats, sunk and
+    clips; "a prop's own parts" from the words of both names; naming prefixes ("prop") dropped from the words.
 
   Results (NT10, 2026-11-27: 107 ACCAD takes retargeted onto projects/sheet3d's flannel body, 12,472 frames):
     - Clean capture: 84 of 107 takes have no finding. Of the 23 flagged, the limits and jolts are mostly the retarget's
