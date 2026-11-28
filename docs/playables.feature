@@ -225,8 +225,10 @@ Feature: raea games as playable ads, exported for every ad network from the TSX 
       # Status 11-28: built. Cloud: raea-platform #99 (merged into #97's oux-audit-1128) and #101: the playable kind
       #   (a delivered .html), its 9:16 card, the phone either way up with Restart, the events (ready, viewable,
       #   hidden, first touch, end card, store opened), and the network packages folded under it as downloads, red
-      #   past 5 MB. Shane 11-28: the page plays on a domain of its own (PLAY_HOST, harness/play.ts: sandbox
-      #   allow-scripts, 'wasm-unsafe-eval', network off); unset until that domain is pointed at the Worker.
+      #   past 5 MB. Shane 11-28: the page plays on a domain of its own: play.raea.io, live 11-28 (#105, #106:
+      #   PLAY_HOST, harness/play.ts: sandbox allow-scripts, 'wasm-unsafe-eval', network off, no-transform, framed by
+      #   app.raea.cloud, api.raea.cloud and the desktop's local port). Checked live: the ACANA export uploaded, played
+      #   from play.raea.io in a sandboxed frame in WebKit, ready and touch posted, the bytes as exported.
       #   Desktop: raea-feed #124: `raea show PAGE.html` posts a play item with a page, /host/playable serves it under
       #   the same policy, Playable.tsx draws it with pins. `raea show GAME.tsx --playable` exports the preview first
       #   (engine/cli show.ts, native.ts). Checked: the real ACANA export served under the policy runs clean in WebKit.
