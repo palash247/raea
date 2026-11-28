@@ -148,7 +148,13 @@ pub fn hook(args: &[String]) -> R<String> {
     let event = v["hook_event_name"].as_str().unwrap_or("");
     // what the person sent from the raea app since the last look (inbox.rs): handed over after any tool, and a turn about
     // to end goes on to take it up
-    let sent = if matches!(event, "PostToolUse" | "AfterTool" | "Stop") { crate::inbox::told(agent, &v) } else { None };
+    let sent = if matches!(event, "PostToolUse" | "AfterTool" | "Stop" | "SessionStart" | "UserPromptSubmit") { crate::inbox::told(agent, &v) } else { None };
+    // a session starting again, or the person writing to it in its terminal: what they sent from raea while it was
+    // closed or idle goes in as context first (Claude Code's and Codex's SessionStart and UserPromptSubmit read
+    // hookSpecificOutput.additionalContext)
+    if matches!(event, "SessionStart" | "UserPromptSubmit") {
+        return Ok(sent.map(|t| json!({"hookSpecificOutput": {"hookEventName": event, "additionalContext": t}}).to_string()).unwrap_or_default());
+    }
     if event == "Stop" {
         // what the person sent, and a `make` job that isn't done (docs/make.feature MK2): either keeps the turn going
         let reasons: Vec<String> = [sent, raea_app_check_make::stop(&v)].into_iter().flatten().collect();

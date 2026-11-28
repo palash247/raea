@@ -77,6 +77,13 @@ pub fn told(agent: &str, v: &Value) -> Option<String> {
     if lines.iter().all(|l| l["kind"].as_str() == Some("seen")) {
         return Some(format!("raea: the person has looked at what you showed them (your inbox, ~/.raea/inbox/{inbox}.jsonl):\n{list}\nNothing to do about it; carry on."));
     }
+    // a session started again (resumed) after the person wrote to it while it was closed (Shane 11-28: "notes reach
+    // closed sessions"): what waited is handed over before anything else
+    if v["hook_event_name"].as_str() == Some("SessionStart") {
+        return Some(format!(
+            "raea: while this session was closed, the person sent this from the raea app (your inbox, ~/.raea/inbox/{inbox}.jsonl; marked read, so the app shows it as read):\n{list}\nTake it up first, before anything else. Answer an item with raea show --on ITEM --note LINE, or post the next version with raea show FILE --replaces ITEM."
+        ));
+    }
     Some(format!(
         "raea: the person just sent this from the raea app (your inbox, ~/.raea/inbox/{inbox}.jsonl; marked read, so the app shows it as read):\n{list}\nTake it up now, before going on: it may change what you're doing. What you say next shows under your session in their feed; answer an item with raea show --on ITEM --note LINE, or post the next version with raea show FILE --replaces ITEM."
     ))
@@ -110,6 +117,21 @@ mod tests {
     fn seen_is_said_as_seen_and_asks_nothing() {
         assert_eq!(said(&json!({"kind": "seen", "item": "i-2", "title": "Lobby", "text": "Seen"})), "- seen on item i-2 \"Lobby\"");
         assert_eq!(said(&json!({"kind": "seen", "item": "i-2", "title": "Lobby", "text": "Seen: lovely"})), "- seen on item i-2 \"Lobby\": lovely");
+    }
+
+    #[test]
+    fn what_waited_while_it_was_closed_is_handed_over_as_it_starts_again() {
+        let d = std::env::temp_dir().join(format!("raea-inbox-start-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("claude-code-5e55a0ff.jsonl"), "{\"kind\":\"edits\",\"item\":\"i-9\",\"title\":\"Cut\",\"text\":\"tighter open\"}\n").unwrap();
+        // SAFETY: tests in this crate don't read RAEA_INBOX_DIR concurrently
+        unsafe { std::env::set_var("RAEA_INBOX_DIR", &d) };
+        let start = told("claude", &json!({"hook_event_name": "SessionStart", "source": "resume", "session_id": "5e55a0ff-1"})).unwrap();
+        assert!(start.starts_with("raea: while this session was closed") && start.contains("- edits on item i-9 \"Cut\":\ntighter open"), "{start}");
+        assert_eq!(told("claude", &json!({"hook_event_name": "UserPromptSubmit", "session_id": "5e55a0ff-1"})), None, "handed over once");
+        unsafe { std::env::remove_var("RAEA_INBOX_DIR") };
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]
