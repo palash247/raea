@@ -51,7 +51,7 @@ FAULT) and seen ones under that (maybe), counts the findings no camera sees, and
 with the finding's key. `--real KEY` and `--fine KEY` keep a verdict beside the project, and a finding the last run
 reported that is gone while both its parts remain is kept as fixed, so real. `raea scene faults train [FOLDER]` fits
 the model to every project's verdicts under FOLDER and keeps it in raea's models folder (notice/faults.json), which
-every run after uses. Until then it judges by a written prior (systems/notice/src/model.rs). See docs/notice.feature.
+every run after uses. It reports how many verdicts it gets right fitted without each one's finding, and without each one's whole shot (a scene it hasn't seen). Until then it judges by a written prior (systems/notice/src/model.rs). See docs/notice.feature.
 
 `faults --clip` holds a character's motion to what a body does, frame by frame (raea-sys-motionfaults): a knee that
 gives and comes back in a snap while its foot stands (a buckle), a standing foot that slides or glides along the

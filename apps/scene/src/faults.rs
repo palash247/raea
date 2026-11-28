@@ -150,12 +150,24 @@ fn train(root: Option<&str>) -> Result<String, String> {
         let m = Model::fit(&rest);
         held += ex.iter().filter(|e| &e.1 == *f && (m.score(&e.0, &e.1) >= FAULT) == (e.2 >= 0.5)).count();
     }
+    // and a shot at a time (each project's own shot names, so a shot is a project's view): a scene it has never seen
+    let by_shot: Vec<_> = files.iter().enumerate().flat_map(|(n, f)| labels::shots(f).into_iter().map(move |(s, x, t, y)| (format!("{n}/{s}"), x, t, y))).collect();
+    let mut names: Vec<&String> = by_shot.iter().map(|e| &e.0).collect();
+    names.sort();
+    names.dedup();
+    let mut unseen = 0;
+    for s in &names {
+        let rest: Vec<_> = by_shot.iter().filter(|e| &e.0 != *s).map(|e| (e.1.clone(), e.2.clone(), e.3)).collect();
+        let m = Model::fit(&rest);
+        unseen += by_shot.iter().filter(|e| &e.0 == *s && (m.score(&e.1, &e.2) >= FAULT) == (e.3 >= 0.5)).count();
+    }
     Ok(format!(
-        "{} verdicts on {} findings from {} projects ({real} real, {} fine): the prior agreed with {before}, the fitted judge with {right}, and with {held} each fitted without its own finding (held out); kept in {}\n{}",
+        "{} verdicts on {} findings from {} projects ({real} real, {} fine): the prior agreed with {before}, the fitted judge with {right}, with {held} each fitted without its own finding (held out), and with {unseen} each fitted without its whole shot ({} shots, a scene it hasn't seen); kept in {}\n{}",
         ex.len(),
         finds.len(),
         files.len(),
         ex.len() - real,
+        names.len(),
         p.display(),
         crate::motion::train()?
     ))

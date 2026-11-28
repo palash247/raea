@@ -106,6 +106,11 @@ pub fn files(root: &Path, depth: usize) -> Vec<PathBuf> {
 
 /// A file's verdicts as examples, the newest verdict on each finding winning.
 pub fn examples(file: &Path) -> Vec<(Vec<f32>, Vec<String>, f32)> {
+    shots(file).into_iter().map(|(_, x, t, y)| (x, t, y)).collect()
+}
+
+/// The verdicts as `examples` reads them, each with the shot it was given on (for a fit held out a shot at a time).
+pub fn shots(file: &Path) -> Vec<(String, Vec<f32>, Vec<String>, f32)> {
     // per shot and key the newest verdict, a person's over a vision model's (`by: "ask"`) whatever their order
     let mut by: std::collections::BTreeMap<String, (Vec<f32>, Vec<String>, f32, bool)> = Default::default();
     for line in std::fs::read_to_string(file).unwrap_or_default().lines() {
@@ -122,5 +127,5 @@ pub fn examples(file: &Path) -> Vec<(Vec<f32>, Vec<String>, f32)> {
         }
         by.insert(key, (x, toks, r["label"].as_f64().unwrap_or(0.0) as f32, asked));
     }
-    by.into_values().map(|(x, t, y, _)| (x, t, y)).collect()
+    by.into_iter().map(|(k, (x, t, y, _))| (k.split('|').next().unwrap_or("").to_string(), x, t, y)).collect()
 }
