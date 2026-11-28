@@ -222,6 +222,12 @@ Feature: raea games as playable ads, exported for every ad network from the TSX 
       And each network's package, its size against the cap, is a download under it, and pins and notes work as on a video
       And `raea show GAME.tsx --playable` exports the preview and shows it as that kind (`raea show PAGE.html` for a page
         already exported); host/show.ts refuses .html today
+      # Status 11-28: review side built in raea-platform PR #99 (stacked on #97): the playable kind (a delivered .html),
+      #   its 9:16 card, the phone frame both ways up with Restart, and end/install shown as the page posts them
+      #   ({raeaPlayable: kind} from the preview host, raea commit on lane playables). Shane 11-28: the page plays on a
+      #   domain of its own (PLAY_HOST, harness/play.ts: sandbox allow-scripts, network off); unset until that domain
+      #   is pointed at the Worker. Left: ready/viewable events, network packages as downloads under it, pins on a
+      #   playable, and `raea show --playable` in raea-feed.
 
     Scenario: PA17. Video ad and playable side by side
       Then one shown game is both: its `raea render` (the video ad, played by its own hand) and its playable, one
