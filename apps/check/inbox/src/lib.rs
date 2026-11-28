@@ -74,7 +74,7 @@ pub fn told(agent: &str, v: &Value) -> Option<String> {
     }
     let list = lines.iter().map(said).collect::<Vec<_>>().join("\n");
     // only Got it on what was shown to look at: nothing to take up
-    if lines.iter().all(|l| l["kind"].as_str() == Some("seen")) {
+    if !lines.iter().any(|l| l["kind"] != "seen") {
         return Some(format!("raea: the person has looked at what you showed them (your inbox, ~/.raea/inbox/{inbox}.jsonl):\n{list}\nNothing to do about it; carry on."));
     }
     // a session started again (resumed) after the person wrote to it while it was closed (Shane 11-28: "notes reach
