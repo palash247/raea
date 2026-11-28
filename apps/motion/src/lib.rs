@@ -9,12 +9,14 @@
 
 use std::path::PathBuf;
 
+mod score;
+
 use raea_runtime_bundle::flag;
 
 type R<T> = Result<T, String>;
 
-pub const USAGE: &str = "raea motion \"LINE\" [--keys KEYS.json] [--seconds 5 | --frames N] [--seed 1] [--steps 100] [-o CLIP.json]";
-pub const ABOUT: &str = "body motion made on this machine by Kimodo (NVIDIA): a SOMA clip from a line of words and, with --keys, Kimodo constraints (full-body keyframes, hand or foot targets, a root path, as sdk/body/tools/between.ts writes them), as the clip sdk/body/tools/fromkimodo.ts reads. On a Mac it runs on MLX (Apple silicon's GPU): the first use fetches the motion model (1.1 GB) into raea's models folder, and the first new line its text encoder (8.8 GB: Llama 3 8B in 8 bits with LLM2Vec's adapters). On Linux and Windows it runs upstream Kimodo on PyTorch, set up once by raea setup motion: on an NVIDIA GPU with CUDA (the text encoder, 16 GB in bf16, on the CPU unless the card has 18 GB or more), else on the CPU alone; reading a new line on the CPU takes about 18 GB of memory. A line's words are read once and kept. Licences: Kimodo's weights NVIDIA's Open Model License, Meta Llama 3 the Meta Llama 3 Community License, LLM2Vec's adapters MIT, Kimodo's code Apache-2.0";
+pub const USAGE: &str = "raea motion \"LINE\" [--keys KEYS.json] [--seconds 5 | --frames N] [--seed 1] [--seeds 1] [--steps 100] [-o CLIP.json]";
+pub const ABOUT: &str = "body motion made on this machine by Kimodo (NVIDIA): a SOMA clip from a line of words and, with --keys, Kimodo constraints (full-body keyframes, hand or foot targets, a root path, as sdk/body/tools/between.ts writes them), as the clip sdk/body/tools/fromkimodo.ts reads. On a Mac it runs on MLX (Apple silicon's GPU): the first use fetches the motion model (1.1 GB) into raea's models folder, and the first new line its text encoder (8.8 GB: Llama 3 8B in 8 bits with LLM2Vec's adapters). On Linux and Windows it runs upstream Kimodo on PyTorch, set up once by raea setup motion: on an NVIDIA GPU with CUDA (the text encoder, 16 GB in bf16, on the CPU unless the card has 18 GB or more), else on the CPU alone; reading a new line on the CPU takes about 18 GB of memory. A line's words are read once and kept. --seeds N makes N takes (seeds SEED to SEED+N-1) and keeps the one with the fewest faults: a foot sliding while planted, the shoulders shrugging, the hips sinking, a hand or forearm into the torso or head (a skeletal check; each take's score is printed and the kept one's written into the clip). Licences: Kimodo's weights NVIDIA's Open Model License, Meta Llama 3 the Meta Llama 3 Community License, LLM2Vec's adapters MIT, Kimodo's code Apache-2.0";
 
 pub const SETUP_USAGE: &str = "raea setup motion [--check]";
 pub const SETUP_ABOUT: &str = "what raea motion runs on, made where missing (--check only says): on a Mac the MLX models in raea's models folder (the motion model 1.1 GB, the text encoder 8.8 GB); on Linux and Windows, in raea's models folder's kimodo-torch, a Python 3.11 environment made by uv (which it needs on PATH: https://docs.astral.sh/uv) with PyTorch (its CUDA build where there is an NVIDIA driver, about 8 GB, else CPU only, about 2 GB) and upstream Kimodo (nv-tlabs/kimodo at e1c219c, Apache-2.0), then the weights: Kimodo-SOMA-RP-v1 (1.1 GB, NVIDIA Open Model License), LLM2Vec's two adapters (0.3 GB, MIT) and Meta Llama 3 8B Instruct in bf16 (16 GB, Meta Llama 3 Community License, from NousResearch's ungated copy, checked file by file against Meta's SHA-256); about 26 GB in all. It says what this machine has and where each network runs: the denoiser on CUDA when there is an NVIDIA GPU, else the CPU; the text encoder beside it on a GPU of 18 GB or more, else the CPU";
@@ -27,7 +29,7 @@ fn number(args: &[String], name: &str, default: f64) -> R<f64> {
 }
 
 fn line(args: &[String]) -> String {
-    const WITH_VALUE: [&str; 6] = ["--keys", "--seconds", "--frames", "--seed", "--steps", "-o"];
+    const WITH_VALUE: [&str; 7] = ["--keys", "--seconds", "--frames", "--seed", "--seeds", "--steps", "-o"];
     let mut out = Vec::new();
     let mut i = 1;
     while i < args.len() {
@@ -50,6 +52,7 @@ struct Ask {
     constraints: Option<serde_json::Value>,
     frames: usize,
     seed: u64,
+    seeds: usize,
     steps: usize,
     out: Option<String>,
 }
@@ -77,7 +80,8 @@ pub fn motion(args: &[String]) -> R<String> {
         None => None,
     };
     let (seed, steps) = (number(args, "--seed", 1.0)? as u64, (number(args, "--steps", 100.0)? as usize).max(2));
-    make(Ask { words, keys, constraints, frames, seed, steps, out: flag(args, "-o") })
+    let seeds = (number(args, "--seeds", 1.0)? as usize).clamp(1, 32);
+    make(Ask { words, keys, constraints, frames, seed, seeds, steps, out: flag(args, "-o") })
 }
 
 /// -o, else a file named by the line's words in the working folder
@@ -86,6 +90,25 @@ fn out_path(out: Option<String>, clean: &str) -> PathBuf {
         let slug = clean.split(|c: char| !c.is_ascii_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_lowercase).collect::<Vec<_>>().join("-");
         format!("{}.clip.json", if slug.is_empty() { "keys".to_string() } else { slug.chars().take(60).collect() })
     }))
+}
+
+/// the take with the lowest score of those made, its seed, and a line per take ("" for a single take)
+fn keep_best(takes: Vec<(u64, raea_sys_kimodo::decode::Motion)>, sk: &raea_sys_kimodo::skeleton::Skeleton) -> (u64, raea_sys_kimodo::decode::Motion, Option<score::Score>, String) {
+    let one = takes.len() == 1;
+    let mut scored: Vec<(u64, raea_sys_kimodo::decode::Motion, score::Score)> = takes.into_iter().map(|(s, m)| { let sc = score::score(&m, sk); (s, m, sc) }).collect();
+    let report = if one { String::new() } else { scored.iter().map(|(s, _, sc)| format!("\n  seed {s}: {}", sc.line())).collect::<String>() };
+    scored.sort_by(|a, b| a.2.total.total_cmp(&b.2.total));
+    let (s, m, sc) = scored.remove(0);
+    (s, m, Some(sc), report)
+}
+
+/// the kept take's score, written into the clip
+fn with_score(mut clip: serde_json::Value, sc: &Option<score::Score>, tried: usize) -> serde_json::Value {
+    if let Some(sc) = sc {
+        clip["score"] = serde_json::json!({"total": sc.total, "foot_drift_cm": sc.foot_drift_cm, "shoulder_rise_cm": sc.shoulder_rise_cm,
+            "hip_drop_cm": sc.hip_drop_cm, "collision_cm": sc.collision_cm, "takes": tried});
+    }
+    clip
 }
 
 /// how far the hips end from where they start, on the ground
@@ -114,10 +137,17 @@ fn make(ask: Ask) -> R<String> {
         ));
     }
     let keys = ask.keys.as_ref().map(std::path::Path::new);
-    let job = torch::Job { line: &ask.words, frames: ask.frames, seed: ask.seed, steps: ask.steps, keys, cfg: (2.0, 2.0) };
-    let made = t.make(&job).map_err(|e| format!("raea motion: {e}"))?;
     let (stats, sk) = (Stats::load(&t.checkpoint).map_err(|e| format!("raea motion: {e}"))?, Skeleton::soma().map_err(|e| format!("raea motion: {e}"))?);
-    let motion = decode::decode(&made.features, &stats, &sk);
+    let mut takes = Vec::new();
+    let mut last = None;
+    for s in ask.seed..ask.seed + ask.seeds as u64 {
+        let job = torch::Job { line: &ask.words, frames: ask.frames, seed: s, steps: ask.steps, keys, cfg: (2.0, 2.0) };
+        let made = t.make(&job).map_err(|e| format!("raea motion: {e}"))?;
+        takes.push((s, decode::decode(&made.features, &stats, &sk)));
+        last = Some(made);
+    }
+    let made = last.ok_or("raea motion: no take")?;
+    let (seed, motion, sc, report) = keep_best(takes, &sk);
     let info = &made.info;
     let clean = info["line"].as_str().unwrap_or(&ask.words).to_string();
     let (dev, text_dev) = (info["motion"].as_str().unwrap_or("?"), info["text"].as_str().unwrap_or("?"));
@@ -125,26 +155,28 @@ fn make(ask: Ask) -> R<String> {
         Some(g) => format!("on PyTorch {} with CUDA ({g}; the text encoder on {text_dev}), upstream nv-tlabs/kimodo {}", info["torch"].as_str().unwrap_or("?"), &torch::KIMODO[..7]),
         None => format!("on PyTorch {} on the CPU, upstream nv-tlabs/kimodo {}", info["torch"].as_str().unwrap_or("?"), &torch::KIMODO[..7]),
     };
-    let clip = decode::clip_json_on(&motion, &sk, ask.seed, ask.steps, &clean, ask.constraints.is_some(), &on);
+    let clip = with_score(decode::clip_json_on(&motion, &sk, seed, ask.steps, &clean, ask.constraints.is_some(), &on), &sc, ask.seeds);
     let out = out_path(ask.out, &clean);
     std::fs::write(&out, serde_json::to_string(&clip).unwrap_or_default()).map_err(|e| format!("{}: {e}", out.display()))?;
     // the hips as PyTorch decoded them against decode.rs's: the features were read as Kimodo wrote them
     let ours: Vec<[f32; 3]> = motion.joints77.iter().map(|f| f[0]).collect();
-    let gap = torch::root_gap(&info["root"], &ours).map(|g| format!(", decoded here within {:.3} mm of PyTorch's own", g * 1000.0)).unwrap_or_default();
+    let gap = if ask.seeds > 1 { String::new() } else { torch::root_gap(&info["root"], &ours).map(|g| format!(", decoded here within {:.3} mm of PyTorch's own", g * 1000.0)).unwrap_or_default() };
     let f = |k: &str| info[k].as_f64().unwrap_or(0.0);
     let read = if f("read_s") > 0.0 { format!(", reading the line {:.1} s after {:.1} s loading its encoder", f("read_s"), f("text_load_s")) } else { String::new() };
     Ok(format!(
-        "APPLIED  motion {:?}{}, {} frames ({:.1} s), seed {}, {} steps -> {} (made {on} in {:.1} s after {:.1} s loading{read}; the hips end {:.2} m from where they start{gap})",
+        "APPLIED  motion {:?}{}, {} frames ({:.1} s), seed {}{}, {} steps -> {} (made {on} in {:.1} s after {:.1} s loading{read}; the hips end {:.2} m from where they start{gap}; {}){report}",
         clean,
         if ask.keys.is_some() { " with keys" } else { "" },
         ask.frames,
         ask.frames as f64 / 30.0,
-        ask.seed,
+        seed,
+        if ask.seeds > 1 { format!(", the best of {} takes", ask.seeds) } else { String::new() },
         ask.steps,
         out.display(),
         f("gen_s"),
         f("load_s"),
         travel(&motion),
+        sc.as_ref().map(|s| s.line()).unwrap_or_default(),
     ))
 }
 
@@ -159,23 +191,29 @@ fn make(ask: Ask) -> R<String> {
     let mut k = raea_sys_kimodo::Kimodo::fetch(&mut progress).map_err(|e| format!("raea motion: {e}"))?;
     let (clean, emb) = k.encode(&ask.words).map_err(|e| format!("raea motion: {e}"))?;
     let load_s = t0.elapsed().as_secs_f64();
-    let made_from = raea_sys_kimodo::Ask { line: &ask.words, frames: ask.frames, seed: ask.seed, steps: ask.steps, constraints: ask.constraints.as_ref(), cfg: (2.0, 2.0) };
     let t1 = std::time::Instant::now();
-    let made = k.make(&made_from, emb.as_deref(), None).map_err(|e| format!("raea motion: {e}"))?;
+    let mut takes = Vec::new();
+    for s in ask.seed..ask.seed + ask.seeds as u64 {
+        let made_from = raea_sys_kimodo::Ask { line: &ask.words, frames: ask.frames, seed: s, steps: ask.steps, constraints: ask.constraints.as_ref(), cfg: (2.0, 2.0) };
+        takes.push((s, k.make(&made_from, emb.as_deref(), None).map_err(|e| format!("raea motion: {e}"))?.motion));
+    }
     let gen_s = t1.elapsed().as_secs_f64();
-    let clip = raea_sys_kimodo::decode::clip_json(&made.motion, &k.skeleton, ask.seed, ask.steps, &clean, ask.constraints.is_some());
+    let (seed, motion, sc, report) = keep_best(takes, &k.skeleton);
+    let clip = with_score(raea_sys_kimodo::decode::clip_json(&motion, &k.skeleton, seed, ask.steps, &clean, ask.constraints.is_some()), &sc, ask.seeds);
     let out = out_path(ask.out, &clean);
     std::fs::write(&out, serde_json::to_string(&clip).unwrap_or_default()).map_err(|e| format!("{}: {e}", out.display()))?;
     Ok(format!(
-        "APPLIED  motion {:?}{}, {} frames ({:.1} s), seed {}, {} steps -> {} (made on this Mac in {gen_s:.1} s after {load_s:.1} s loading and reading the line; the hips end {:.2} m from where they start)",
+        "APPLIED  motion {:?}{}, {} frames ({:.1} s), seed {}{}, {} steps -> {} (made on this Mac in {gen_s:.1} s after {load_s:.1} s loading and reading the line; the hips end {:.2} m from where they start; {}){report}",
         clean,
         if ask.keys.is_some() { " with keys" } else { "" },
         ask.frames,
         ask.frames as f64 / 30.0,
-        ask.seed,
+        seed,
+        if ask.seeds > 1 { format!(", the best of {} takes", ask.seeds) } else { String::new() },
         ask.steps,
         out.display(),
-        travel(&made.motion)
+        travel(&motion),
+        sc.as_ref().map(|s| s.line()).unwrap_or_default(),
     ))
 }
 
