@@ -215,3 +215,16 @@ fn a_shin_roll_its_foot_takes_back_is_no_limit_and_one_it_doesnt_is() {
     kept.turns[calf] = bent.turns[calf] * roll;
     assert!(!crate::legs::limits(&skel, &[kept]).is_empty());
 }
+
+#[test]
+fn a_hands_roll_stays_on_the_hand_and_a_change_of_checks_is_no_fix() {
+    // a hand has five children: its roll moved to one finger would move the others, so it stays and is judged
+    let skel = mannequin();
+    let hand = skel.joint("hand_l").unwrap();
+    assert!(skel.joints.iter().filter(|j| j.parent == Some(hand)).count() > 1, "the mannequin's hand has fingers");
+    let j = &skel.joints[hand];
+    let mut p = skel.rest();
+    p.turns[hand] = Quat::from_axis_angle((j.tail - j.head).normalize(), 60f32.to_radians());
+    let hits = crate::legs::limits(&skel, &[p]);
+    assert!(hits.iter().any(|h| h.joint == j.name), "{:?}", hits.iter().map(|h| h.what.clone()).collect::<Vec<_>>());
+}

@@ -157,7 +157,7 @@ pub fn composition(tsx: &std::path::Path, shot: &str, dir: &std::path::Path, fra
         }
         let mut lines = String::new();
         let was = &last["characters"][&c.who];
-        if was["frames"].as_u64() == Some(c.frames as u64) {
+        if was["frames"].as_u64() == Some(c.frames as u64) && last["checks"] == raea_sys_motionfaults::CHECKS {
             for (k, v, n) in fixed(was["faults"].as_array().map(Vec::as_slice).unwrap_or(&[]), &c.faults) {
                 verdicts.give_at(&k, v, true);
                 let (check, joint) = k.split_once(':').unwrap_or((&k, ""));
@@ -184,7 +184,7 @@ pub fn composition(tsx: &std::path::Path, shot: &str, dir: &std::path::Path, fra
     if let Some(dir) = lastp.parent() {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
-    std::fs::write(&lastp, serde_json::to_string_pretty(&json!({"characters": keep})).unwrap_or_default()).map_err(|e| format!("{}: {e}", lastp.display()))?;
+    std::fs::write(&lastp, serde_json::to_string_pretty(&json!({"checks": raea_sys_motionfaults::CHECKS, "characters": keep})).unwrap_or_default()).map_err(|e| format!("{}: {e}", lastp.display()))?;
     text += &format!("{held} held back by verdicts and the critic ({} labels), {given} verdicts given, {fixes} fixed since the last run (kept as real) in {}", judge.labels, store.display());
     Ok((text, json!({"characters": rows, "faults": total, "held": held, "fixed": fixes}), total))
 }

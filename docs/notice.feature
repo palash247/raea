@@ -237,8 +237,14 @@ Feature: Notice: a 3D scene's faults judged as a viewer of the shot would see th
     its knees bend forward and nothing shows. Not recorded as verdicts: a line or a critic example on limit:calf at
     that size would hide a knee broken backward on every other character. Fixed (legs.rs settled): a roll of 15° or
     more about a joint's own bone moves to its child when the two are then less past their ranges together; it moves
-    no joint's place, and a roll nothing takes back stays (tested both ways). Limit findings: takedown 34 -> 17, sneak
-    21 -> 6, the crowd's unchanged; the fp shins' 136-165° are gone. What's left can't be judged from these cameras:
+    no joint's place, and a roll nothing takes back stays (tested both ways). Only where the joint's other children
+    sit on the bone's own line (a shin's twist joints): the first cut moved a hand's roll onto one finger, which moves
+    the others and has no limits to show it, hid 77 of the crowd's wrists, and the fix-to-verdict path then kept every
+    finding the change hid (44 shins and feet, 77 wrists) as a real fix. Those rows are removed, and a fix is now only
+    read between runs of the same checks (motionfaults CHECKS, kept in motion.last). Limit findings: takedown 34 ->
+    14, sneak 21 -> 6, the crowd's 79 unchanged, every hand finding kept; run twice, 0 fixes either time. The crowd's
+    wrists 14° past (a 29° twist on 120 px walkers) are fine up to 15 (by claude): the critic's first fine examples
+    off the pinky, 107 on 24 keys, 106 right with each key held out; the takedown's 126-138° wrists still stand. What's left can't be judged from these cameras:
     the takedown's knife wrist hidden behind the collar, the sentry's knees under his greatcoat as he falls.
 
   Results (NT10, 2026-11-27: 107 ACCAD takes retargeted onto projects/sheet3d's flannel body, 12,472 frames):

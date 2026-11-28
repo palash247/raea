@@ -52,8 +52,18 @@ pub(crate) fn settled(skel: &Skeleton, p: &Pose) -> Pose {
     for i in 0..skel.joints.len() {
         let j = &skel.joints[i];
         let Some(bone) = (j.tail - j.head).try_normalize() else { continue };
-        // the child the bone points at: its head at this joint's tail
-        let Some(c) = (0..skel.joints.len()).find(|&k| skel.joints[k].parent == Some(i) && skel.joints[k].head.distance(j.tail) < 1e-3) else { continue };
+        // the child at its tail, with limits of its own (a roll moved to a joint with none would only be hidden there),
+        // and every other child on the bone's own line (a shin's twist joints): a turn about the bone moves none of
+        // them, where a hand's roll moved to one finger would move the rest
+        let kids: Vec<usize> = (0..skel.joints.len()).filter(|&k| skel.joints[k].parent == Some(i)).collect();
+        let Some(&c) = kids.iter().find(|&&k| skel.joints[k].head.distance(j.tail) < 1e-3) else { continue };
+        let on_line = |k: usize| {
+            let d = skel.joints[k].head - j.head;
+            (d - bone * d.dot(bone)).length() < 1e-3
+        };
+        if angles_of(skel, c, p.turns[c]).is_none() || !kids.iter().all(|&k| k == c || on_line(k)) {
+            continue;
+        }
         let t = twist_about(p.turns[i], bone);
         if t.angle_between(glam::Quat::IDENTITY).to_degrees() < ROLL {
             continue;

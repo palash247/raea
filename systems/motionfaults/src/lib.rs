@@ -19,6 +19,10 @@ use raea_sys_body::shape::Thing;
 use serde_json::{Value, json};
 
 mod clip;
+/// The checks' version: a finding gone since a run of other checks went because the checks changed, not the motion,
+/// so a fix is only read between runs of the same checks (bump it with any change to what a check finds).
+pub const CHECKS: &str = "2026-11-27.3";
+
 pub mod critic;
 mod fingers;
 pub mod grip;
