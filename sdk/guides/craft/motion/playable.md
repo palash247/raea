@@ -31,7 +31,8 @@ import { EndCard, InstallButton, install } from "raea/playable";
 ```
 
 - `<EndCard show>` covers the game, and a tap anywhere on it opens the store (`end()` is called when it first shows).
-  `title`, `subtitle`, `icon` (an imported picture), `cta` and `background` set it.
+  `title`, `subtitle`, `icon` (an imported picture), `cta`, `background`, `font`, `color` and `button` set it; what
+  you put inside it (a logo, a product) goes between the words and the button.
 - `<InstallButton>` is a button anywhere in the game; `install()` opens the store from your own tap handler.
 - Outside an export (a render, a preview) they draw but do nothing. The store links come from the export's `--ios` and
   `--android`.
@@ -56,7 +57,9 @@ import { EndCard, InstallButton, install } from "raea/playable";
   standard, physical and basic materials, perspective and orthographic cameras, the five light kinds, fog, tone
   mapping, shadows and anti-aliasing. Models, splats and water stay in the video ad.
 
-Fonts aren't carried yet, so a phone draws its own sans-serif where the page names a font it doesn't have.
+A font is carried the same way: import it (`import arvo from "./Arvo-Bold.ttf"`) and name it in an `@font-face` in a
+`<style>`, ``src: url(${arvo})``. A font named but not imported isn't there on a phone, which draws its own sans-serif.
+`<EndCard>` takes `font`, `color` and `button` (a style for its button), so a brand's card is in the brand's type.
 
 ## Export and check
 

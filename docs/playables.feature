@@ -200,6 +200,8 @@ Feature: raea games as playable ads, exported for every ad network from the TSX 
       And the status 11-28: brick-rush writes all nine targets in 7 s (1,384 KB per HTML, 464 KB per ZIP), mobile-ads'
         tiles (1,345 KB) and gates (1,347 KB) export, and all play in WebKit, the Google and TikTok packages included;
         a game with staticFile is refused with the reason first
+      And fonts travel as pictures do: an imported .ttf, .otf, .woff or .woff2 is its path in a native render and a data
+        URL in a playable, named in an @font-face; <EndCard> takes font, color and button for a brand's own card
 
     Scenario: PA14. Agents writing playables
       Then the raea skill says how a playable is shaped (hook, a hand until the first touch, a fail moment, the end card

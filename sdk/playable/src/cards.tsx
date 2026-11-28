@@ -46,11 +46,17 @@ export interface EndCardProps {
   icon?: string;
   cta?: string;
   background?: string;
+  /** the card's type (a brand's font, carried by importing it in an @font-face), Inter by default */
+  font?: string;
+  /** the text's colour, white by default */
+  color?: string;
+  /** the button's look over the default yellow pill: a brand's colours and type */
+  button?: CSSProperties;
   children?: ReactNode;
 }
 
 /** The card the playable ends on: the whole card opens the store when tapped, as networks expect. */
-export function EndCard({ show, title, subtitle, icon, cta = "Play now", background = "rgba(10, 12, 24, 0.82)", children }: EndCardProps) {
+export function EndCard({ show, title, subtitle, icon, cta = "Play now", background = "rgba(10, 12, 24, 0.82)", font = "Inter, system-ui, sans-serif", color = "#ffffff", button, children }: EndCardProps) {
   useEffect(() => {
     if (show) end();
   }, [show]);
@@ -67,8 +73,8 @@ export function EndCard({ show, title, subtitle, icon, cta = "Play now", backgro
         justifyContent: "center",
         gap: 28,
         background,
-        color: "#ffffff",
-        fontFamily: "Inter, system-ui, sans-serif",
+        color,
+        fontFamily: font,
         textAlign: "center",
         cursor: "pointer",
       }}
@@ -77,7 +83,7 @@ export function EndCard({ show, title, subtitle, icon, cta = "Play now", backgro
       {title ? <div style={{ fontSize: 64, fontWeight: 900, lineHeight: 1.05, padding: "0 40px" }}>{title}</div> : null}
       {subtitle ? <div style={{ fontSize: 34, opacity: 0.8, padding: "0 40px" }}>{subtitle}</div> : null}
       {children}
-      <InstallButton>{cta}</InstallButton>
+      <InstallButton style={button}>{cta}</InstallButton>
     </div>
   );
 }

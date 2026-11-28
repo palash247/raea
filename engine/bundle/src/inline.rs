@@ -20,6 +20,9 @@ const TYPES: &[(&str, &str)] = &[
     ("wav", "audio/wav"),
     ("glb", "model/gltf-binary"),
     ("woff2", "font/woff2"),
+    ("woff", "font/woff"),
+    ("ttf", "font/ttf"),
+    ("otf", "font/otf"),
 ];
 
 #[derive(Debug)]
