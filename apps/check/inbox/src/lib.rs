@@ -94,11 +94,17 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    #[test]
-    fn each_line_is_handed_over_once_and_a_half_written_one_waits() {
-        let d = std::env::temp_dir().join(format!("raea-inbox-{}", std::process::id()));
+    /// an empty inbox folder of the test's own
+    fn scratch(tag: &str) -> std::path::PathBuf {
+        let d = std::env::temp_dir().join(format!("raea-inbox-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn each_line_is_handed_over_once_and_a_half_written_one_waits() {
+        let d = scratch("once");
         let f = d.join("claude-code-abcd1234.jsonl");
         std::fs::write(&f, "{\"kind\":\"message\",\"text\":\"more epic\"}\n{\"kind\":\"no").unwrap();
         let first = unread(&d, "claude-code-abcd1234");
@@ -121,9 +127,7 @@ mod tests {
 
     #[test]
     fn what_waited_while_it_was_closed_is_handed_over_as_it_starts_again() {
-        let d = std::env::temp_dir().join(format!("raea-inbox-start-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        std::fs::create_dir_all(&d).unwrap();
+        let d = scratch("start");
         std::fs::write(d.join("claude-code-5e55a0ff.jsonl"), "{\"kind\":\"edits\",\"item\":\"i-9\",\"title\":\"Cut\",\"text\":\"tighter open\"}\n").unwrap();
         // SAFETY: tests in this crate don't read RAEA_INBOX_DIR concurrently
         unsafe { std::env::set_var("RAEA_INBOX_DIR", &d) };
