@@ -228,13 +228,9 @@ pub fn run(args: &[String]) -> R<String> {
     // `export capcut EDIT.tsx` (a CapCut draft) and `render ... -o OUT.mov --alpha` (a transparent movie): apps/capcut
     if let Some(done) = raea_app_capcut::cli(args, |a| raea_app_sound::render(a).unwrap_or_else(|| raea_runtime_export::render(a))) { return done; }
     // `export-game EDIT.tsx -o OUT`: the game as a program of its own (game.rs, sdk/react/docs/game-export.md)
-    if args.first().map(String::as_str) == Some("export-game") {
-        return raea_app_game::export(args);
-    }
+    if args[0] == "export-game" { return raea_app_game::export(args); }
     // `playable GAME.tsx -o DIR`: the game as a playable ad, a page or ZIP per network (apps/playable, docs/playables.feature)
-    if args.first().map(String::as_str) == Some("playable") {
-        return raea_app_playable::cli(args);
-    }
+    if args[0] == "playable" { return raea_app_playable::cli(args); }
     // `add PKG... [--dev] | remove NAME... | install [--offline]  [--in DIR]`: npm packages for the project (its
     // package.json and raea.lock, a pnpm-style node_modules from one verified store; install scripts never run), which
     // a composition, an app screen or a legacy-app panel imports (io/npm)
