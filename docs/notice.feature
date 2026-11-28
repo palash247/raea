@@ -230,6 +230,13 @@ Feature: Notice: a 3D scene's faults judged as a viewer of the shot would see th
     drugstore's scale, whose seam is truly hidden (it enters the till's far face) though the jam shows. Tried in the
     replay and not kept, none beating the fit as it stands by more than a verdict: the gap alone for floats, sunk and
     clips; "a prop's own parts" from the words of both names; naming prefixes ("prop") dropped from the words.
+    Motion on gambit's fp labs (takedown, sneak, crowd street, 11-27): 82-118 findings a shot. The four crowd walkers
+    read cleanly (a wrist 14° past, knees 11-13°). The fp character's shins read 136-165° past their range, always
+    as flex about 74° with a twist near 180°, alternating legs in step with its crouch walk, and each time its foot
+    reads the opposite roll: a roll the solve puts on the shin and takes back at the foot. Rendered side and front,
+    its knees bend forward and nothing shows. Not recorded as verdicts: a line or a critic example on limit:calf at
+    that size would hide a knee broken backward on every other character. Next: read a joint's roll with its
+    child's (a twist the next joint undoes isn't a limit) before verdicts on these.
 
   Results (NT10, 2026-11-27: 107 ACCAD takes retargeted onto projects/sheet3d's flannel body, 12,472 frames):
     - Clean capture: 84 of 107 takes have no finding. Of the 23 flagged, the limits and jolts are mostly the retarget's
