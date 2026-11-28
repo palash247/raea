@@ -1,7 +1,9 @@
 //! The body's joints held to their range, jolts, and the legs while a foot stands: a knee that buckles and a foot that
 //! skates. A foot stands on a frame its ball or its ankle is within REACH of the lowest that joint goes in the clip
 //! (the ground, as the clip itself has it: no scene needed) and slower along the ground than STILL. The lines:
-//! - limit: raea-sys-body's anatomical ranges, past by more than SLACK degrees;
+//! - limit: raea-sys-body's anatomical ranges, past by more than SLACK degrees; a roll about a joint's own bone that
+//!   its child takes back (a solve rolling a shin and undoing it at the foot) is moved to the child first: it moves
+//!   nothing in the world, so it's no limit (settled);
 //! - jolt: a joint's turn changing by more than JOLT degrees a frame² (at 30 fps), and more than JOLT_OVER times its
 //!   own usual change; the root's place by more than ROOT_JOLT metres a frame²;
 //!
@@ -15,7 +17,8 @@
 //!   gliding: its ball within HUG of the ground for GLIDE frames or more and carried SLIDE over them, however fast.
 
 use glam::Vec3;
-use raea_sys_body::limits::{angles_of, violations};
+use raea_sys_body::arm::twist_about;
+use raea_sys_body::limits::{angles_of, over, violations};
 use raea_sys_body::rig::{Pose, Posed, Side, Skeleton};
 
 use crate::{Fault, Hit};
@@ -38,9 +41,35 @@ fn per30(fps: f32) -> f32 {
     fps / 30.0
 }
 
+/// A roll this far about a joint's own bone is looked at for its child taking it back.
+const ROLL: f32 = 15.0;
+
+/// The pose with each roll its child takes back moved to the child. A turn about a joint's own bone moves no joint's
+/// place (the child's head is on that bone), so the world pose is the same; the roll is moved only where the two
+/// joints together are then less past their ranges, so a roll nothing takes back stays where it is.
+pub(crate) fn settled(skel: &Skeleton, p: &Pose) -> Pose {
+    let mut p = p.clone();
+    for i in 0..skel.joints.len() {
+        let j = &skel.joints[i];
+        let Some(bone) = (j.tail - j.head).try_normalize() else { continue };
+        // the child the bone points at: its head at this joint's tail
+        let Some(c) = (0..skel.joints.len()).find(|&k| skel.joints[k].parent == Some(i) && skel.joints[k].head.distance(j.tail) < 1e-3) else { continue };
+        let t = twist_about(p.turns[i], bone);
+        if t.angle_between(glam::Quat::IDENTITY).to_degrees() < ROLL {
+            continue;
+        }
+        let (qi, qc) = ((p.turns[i] * t.inverse()).normalize(), (t * p.turns[c]).normalize());
+        if over(skel, i, qi) + over(skel, c, qc) + 1.0 < over(skel, i, p.turns[i]) + over(skel, c, p.turns[c]) {
+            (p.turns[i], p.turns[c]) = (qi, qc);
+        }
+    }
+    p
+}
+
 pub(crate) fn limits(skel: &Skeleton, poses: &[Pose]) -> Vec<Hit> {
     let mut hits = Vec::new();
     for (n, p) in poses.iter().enumerate() {
+        let p = &settled(skel, p);
         for (i, by) in violations(skel, p, SLACK) {
             let name = skel.joints[i].name.clone();
             let a = angles_of(skel, i, p.turns[i]);

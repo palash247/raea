@@ -193,3 +193,25 @@ fn a_verdict_on_the_finding_outranks_the_critic() {
     v.give(&f(24.0), true);
     assert!(v.real_at(&f(24.0)) && v.real_at(&f(30.0)) && !v.real_at(&f(12.0)));
 }
+
+#[test]
+fn a_shin_roll_its_foot_takes_back_is_no_limit_and_one_it_doesnt_is() {
+    // a crouch's shin, then the same shin rolled half a turn about its bone: with the foot rolled back (the world pose
+    // unchanged, as a solve's flipped roll leaves it) nothing is past its range; with the foot left, the roll is real
+    let skel = mannequin();
+    let (calf, foot) = (skel.joint("calf_l").unwrap(), skel.joint("foot_l").unwrap());
+    let j = &skel.joints[calf];
+    let roll = Quat::from_axis_angle((j.tail - j.head).normalize(), std::f32::consts::PI);
+    let mut bent = skel.rest();
+    bent.turns[calf] = bend(&skel, calf, 70.0);
+    let mut undone = bent.clone();
+    undone.turns[calf] = bent.turns[calf] * roll;
+    undone.turns[foot] = roll.inverse() * bent.turns[foot];
+    let (a, b) = (skel.fk(&bent), skel.fk(&undone));
+    assert!(a.pos.iter().zip(&b.pos).all(|(x, y)| x.distance(*y) < 1e-4), "the roll moved a joint");
+    let hits = crate::legs::limits(&skel, &[undone.clone()]);
+    assert!(hits.is_empty(), "{:?}", hits.iter().map(|h| h.what.clone()).collect::<Vec<_>>());
+    let mut kept = bent.clone();
+    kept.turns[calf] = bent.turns[calf] * roll;
+    assert!(!crate::legs::limits(&skel, &[kept]).is_empty());
+}

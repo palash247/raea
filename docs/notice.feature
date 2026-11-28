@@ -235,8 +235,11 @@ Feature: Notice: a 3D scene's faults judged as a viewer of the shot would see th
     as flex about 74° with a twist near 180°, alternating legs in step with its crouch walk, and each time its foot
     reads the opposite roll: a roll the solve puts on the shin and takes back at the foot. Rendered side and front,
     its knees bend forward and nothing shows. Not recorded as verdicts: a line or a critic example on limit:calf at
-    that size would hide a knee broken backward on every other character. Next: read a joint's roll with its
-    child's (a twist the next joint undoes isn't a limit) before verdicts on these.
+    that size would hide a knee broken backward on every other character. Fixed (legs.rs settled): a roll of 15° or
+    more about a joint's own bone moves to its child when the two are then less past their ranges together; it moves
+    no joint's place, and a roll nothing takes back stays (tested both ways). Limit findings: takedown 34 -> 17, sneak
+    21 -> 6, the crowd's unchanged; the fp shins' 136-165° are gone. What's left can't be judged from these cameras:
+    the takedown's knife wrist hidden behind the collar, the sentry's knees under his greatcoat as he falls.
 
   Results (NT10, 2026-11-27: 107 ACCAD takes retargeted onto projects/sheet3d's flannel body, 12,472 frames):
     - Clean capture: 84 of 107 takes have no finding. Of the 23 flagged, the limits and jolts are mostly the retarget's
