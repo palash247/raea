@@ -83,12 +83,17 @@ function boot() {
   let firstDrawn = false;
   // the ad events so far, for tools/check.ts to read back
   const events: string[] = ((globalThis as { __raeaAdEvents?: string[] }).__raeaAdEvents = []);
+  // the preview page inside raea's review (a sandboxed frame) tells the review each event, which shows them beside it
+  const tell = (kind: string) => {
+    if (network === "preview" && window.parent !== window) window.parent.postMessage({ raeaPlayable: kind }, "*");
+  };
   onAdEvent((e) => {
     events.push(e.kind);
     if (e.kind === "end") over = true;
-    // the preview page inside raea's review (a sandboxed frame) tells the review, which shows the events beside it
-    if (network === "preview" && window.parent !== window) window.parent.postMessage({ raeaPlayable: e.kind }, "*");
+    tell(e.kind);
   });
+  // the player took over from the game's own hand
+  input.onFirstTouch(() => tell("touch"));
 
   const draw = () => {
     const C = comp.component;
@@ -149,8 +154,10 @@ function boot() {
     () => {
       running = true;
       last = performance.now();
+      tell("ready");
     },
     (on) => {
+      if (on !== visible) tell(on ? "viewable" : "hidden");
       visible = on;
     },
   );
