@@ -12,10 +12,8 @@ type R<T> = Result<T, String>;
 pub const USAGE: &str = "raea playable GAME.tsx -o DIR [--networks LIST] [--ios URL] [--android URL] [--title TEXT] [--cta TEXT] [--orientation portrait|landscape|both]";
 pub const ABOUT: &str = "a game as a playable ad: one page or ZIP per network (applovin, unity, google, meta, moloco, mintegral, tiktok, liftoff, preview), each under its 5 MB cap, from the TSX that renders as the video ad";
 
-/// A path as an import specifier (no Windows verbatim prefix, which Rolldown can't open)
-pub(crate) fn spec(p: &Path) -> String {
-    dunce::simplified(p).display().to_string()
-}
+/// A path as an import specifier (no Windows verbatim prefix, which Rolldown can't open): raea-bundle's own
+pub(crate) use raea_runtime_bundle::spec;
 
 fn flag<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
     args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).map(String::as_str)
@@ -66,9 +64,8 @@ pub fn cli(args: &[String]) -> R<String> {
     if !["portrait", "landscape", "both"].contains(&orientation) {
         return Err("--orientation is portrait, landscape or both".into());
     }
-    let json = |s: Option<&str>| serde_json::to_string(s.unwrap_or("")).unwrap_or_default();
-    let store = format!("{{\"ios\":{},\"android\":{}}}", json(flag(args, "--ios")), json(flag(args, "--android")));
-    let card = format!("{{\"title\":{},\"cta\":{}}}", json(flag(args, "--title")), json(Some(flag(args, "--cta").unwrap_or("Play now"))));
+    let store = serde_json::json!({"ios": flag(args, "--ios").unwrap_or(""), "android": flag(args, "--android").unwrap_or("")}).to_string();
+    let card = serde_json::json!({"title": flag(args, "--title").unwrap_or(""), "cta": flag(args, "--cta").unwrap_or("Play now")}).to_string();
     let name = game.file_stem().and_then(|s| s.to_str()).unwrap_or("playable").to_string();
 
     let mut report = Vec::new();

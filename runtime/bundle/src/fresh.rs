@@ -24,7 +24,7 @@ pub fn bundle_module(ts: &Path, out: &Path, body: &str) -> R<()> {
 /// A path as an entry's import specifier. On Windows a canonical path is a verbatim one (\\?\C:\...), which Rolldown
 /// can't resolve as an import (`raea run` on windows-latest, PT20); dunce drops the prefix where the plain path means the
 /// same file, and changes nothing elsewhere.
-fn spec(p: &Path) -> String {
+pub fn spec(p: &Path) -> String {
     dunce::simplified(p).display().to_string()
 }
 

@@ -20,6 +20,8 @@ rolldown = "=1.2.12"
 # CSS imports and CSS modules (A2): @imports inlined, nesting and newer syntax lowered for Stylo
 lightningcss = { version = "=1.0.0-alpha.72", features = ["bundler"] }
 anyhow = "1"
+# imported files carried in a playable's script as data (inline.rs)
+base64 = "0.22"
 # the Z3 compile (z3.rs, a live bundle's TSX): oxc as Rolldown 1.2.12 uses it
 oxc = { version = "=0.152.0", features = ["transformer", "codegen", "semantic", "ast_visit"] }
 tokio = { version = "1", features = ["rt-multi-thread"] }

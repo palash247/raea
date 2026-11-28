@@ -353,8 +353,8 @@ pub mod ffi {
                 js: path(&e["js"]),
                 work: std::path::absolute(&entry).ok().and_then(|p| p.parent().map(|d| d.to_path_buf())).unwrap_or_default(),
             });
-            let on = |k: &str| opts[k].as_bool().unwrap_or(false);
-            let o = super::Options { z3: on("z3"), script, defines, edit, stamps: on("stamps"), minify: on("minify"), inline: on("inline") };
+            let (minify, inline) = (opts["minify"].as_bool().unwrap_or(false), opts["inline"].as_bool().unwrap_or(false));
+            let o = super::Options { z3: opts["z3"].as_bool().unwrap_or(false), script, defines, edit, stamps: opts["stamps"].as_bool().unwrap_or(false), minify, inline };
             match super::bundle_with(std::path::Path::new(&entry), o) {
                 Ok(b) => serde_json::json!({"js": b.js, "css": b.css}),
                 Err(e) => serde_json::json!({"error": e}),
