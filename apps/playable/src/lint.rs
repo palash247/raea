@@ -45,7 +45,12 @@ pub fn lint(game: &Path) -> R<Found> {
     if !src.contains("raea/playable") {
         notes.push("no raea/playable import: the game never opens the store itself (add an <EndCard> or <InstallButton>); the host's own end card shows at the last frame".into());
     }
-    let walked = walk(game)?;
+    let walked = match walk(game) {
+        Ok(w) => w,
+        // what the source can't have (a fetch, a URL) often stops the render too: the refusal says why, the render's end doesn't
+        Err(_) if !refusals.is_empty() => return Ok(Found { comps: vec![], kinds: vec![], notes, refusals }),
+        Err(e) => return Err(e),
+    };
     let comps: Vec<Comp> = walked["comps"]
         .as_array()
         .into_iter()
@@ -89,8 +94,10 @@ fn walk(game: &Path) -> R<Value> {
     let out = String::from_utf8_lossy(&run.stdout);
     if !run.status.success() {
         let err = String::from_utf8_lossy(&run.stderr);
-        let last = err.lines().chain(out.lines()).filter(|l| !l.trim().is_empty()).last().unwrap_or("").to_string();
-        return Err(format!("the game didn't render for the lint: {last}"));
+        let said: Vec<&str> = err.lines().chain(out.lines()).filter(|l| !l.trim().is_empty()).collect();
+        // the line that names the error, else the last one ("… ended with exit 1" says nothing)
+        let why = said.iter().find(|l| l.contains("Error") || l.contains("error:")).or(said.last()).unwrap_or(&"").trim().to_string();
+        return Err(format!("the game didn't render for the lint: {why}"));
     }
     let at = out.find('{').ok_or("the lint's walk printed no answer")?;
     serde_json::from_str(&out[at..]).map_err(|e| format!("the lint's walk: {e}"))
