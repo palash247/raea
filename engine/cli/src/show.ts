@@ -27,6 +27,12 @@ raea show [--title T] --question Q1 [--preview FILE] --choice A [--preview FILE]
   lists them), a folder in the project, or a Copy reference from the app; a title only when it's the only one and
   this folder isn't in another project. Else the one this folder is in. Who's showing it: --as NAME [--role ROLE]
   [--inbox NAME], else your harness's.
+raea show FILE... --fyi
+  Only for the person to look at, nothing to approve: they say Got it (you hear {"kind":"seen"}), and anything they
+  want to say back comes through the chat. Without it a show is a version for them to approve or send notes on.
+raea show --group "Day: sun through the doors" A.png B.png --group "Night: practicals only" C.png [--title T]
+  Lay the files out in groups the person sees side by side, each titled before the colon and said after it in a plain
+  line (never shorthand); the files after a --group are its own. Keep it short: enough to know what each group is.
 raea show FILE... --despite CHECK "why"
   A render that still holds an error (raea findings --open lists them) isn't shown: fix it and render again, or say
   why it goes anyway, once per check; the person reads the why on the item. One let through at the render (raea render
@@ -50,8 +56,8 @@ raea show FILE... --replaces ITEM --done ID...
   closes when the person retires it, never with --done. raea notes post sends all of these from the notes.
 `;
 
-const WITH_VALUE = new Set(["--despite", "--label", "--detail", "--labels", "--title", "--ask", "--project", "--replaces", "--as", "--role", "--inbox", "--question", "--choice", "--preview", "--on", "--working", "--done", "--note", "--sub", "--status", "--states", "--sign", "--clip", "--render"]);
-const FLAGS = new Set(["--open"]);
+const WITH_VALUE = new Set(["--group", "--despite", "--label", "--detail", "--labels", "--title", "--ask", "--project", "--replaces", "--as", "--role", "--inbox", "--question", "--choice", "--preview", "--on", "--working", "--done", "--note", "--sub", "--status", "--states", "--sign", "--clip", "--render"]);
+const FLAGS = new Set(["--open", "--fyi"]);
 
 /** The harness an agent runs in, named as the feed shows it, from the program that started this command (native.ts
  *  walks up its parents): any harness, not only the ones that mark their shells. */
@@ -84,6 +90,8 @@ const hash = (s: string) => {
   return h.toString(36);
 };
 
+const marking = (args: string[]) => args.includes("--working") || args.includes("--done");
+
 export function parseShow(args: string[], cwd: string) {
   const one = (name: string) => {
     const i = args.lastIndexOf(name);
@@ -95,7 +103,19 @@ export function parseShow(args: string[], cwd: string) {
   if (unknown) throw new Error(`no ${unknown} here\n${SHOW_USAGE}`);
   const abs = (f: string) => fromCwd(cwd, f);
   // --despite takes two: the check, then why
-  const files = args.filter((a, i) => !a.startsWith("--") && !WITH_VALUE.has(args[i - 1] ?? "") && args[i - 2] !== "--despite").map(abs);
+  const isFile = (a: string, i: number) => !a.startsWith("--") && !WITH_VALUE.has(args[i - 1] ?? "") && args[i - 2] !== "--despite";
+  const files = args.filter(isFile).map(abs);
+  // the groups in order: each --group "Title: what it is" holds the files after it, up to the next --group
+  const groups: { title: string; says?: string; files: string[] }[] = [];
+  args.forEach((a, i) => {
+    if (a === "--group" && args[i + 1] !== undefined) {
+      const [title, ...rest] = args[i + 1].split(":");
+      if (!title.trim()) throw new Error(`--group "${args[i + 1]}" is a title, then what it is after a colon: --group "Night: practicals only"\n${SHOW_USAGE}`);
+      groups.push({ title: title.trim(), ...(rest.join(":").trim() ? { says: rest.join(":").trim() } : {}), files: [] });
+    } else if (groups.length && isFile(a, i)) groups.at(-1)!.files.push(abs(a));
+  });
+  const empty = groups.find((g) => !g.files.length);
+  if (empty) throw new Error(`the group "${empty.title}" has no files: put its files after its --group\n${SHOW_USAGE}`);
   const despite = args.flatMap((a, i) => {
     if (a !== "--despite") return [];
     const [check, why] = [args[i + 1], args[i + 2]];
@@ -134,7 +154,8 @@ export function parseShow(args: string[], cwd: string) {
   if ((labels.length || args.includes("--labels")) && (!files.length || questions || asked.length)) throw new Error(`labels go on the files you show: raea show FILE --label "PLACE TAG"\n${SHOW_USAGE}`);
   if (labels.length && args.includes("--labels")) throw new Error(`--label or --labels, not both\n${SHOW_USAGE}`);
   if (questions && files.length) throw new Error(`with several questions or previews, each file is a --preview of the question or choice it shows\n${SHOW_USAGE}`);
-  return { labels, labelsFile: one("--labels"), files, despite, choices, questions, open: args.includes("--open"), title: one("--title"), ask: one("--ask"), asks: many("--ask"), project: one("--project"), replaces: one("--replaces"), question: questions ? undefined : one("--question"), as: one("--as"), role: one("--role"), inbox: one("--inbox"), on: one("--on"), working: many("--working"), done: many("--done"), note: one("--note"), sub: one("--sub"), status: one("--status"), states: one("--states")?.split(",").map((s) => s.trim()).filter(Boolean), sign: one("--sign"), clip: one("--clip"), render: one("--render") };
+  if (args.includes("--fyi") && (asked.length || marking(args))) throw new Error(`--fyi shows files only to be looked at: a question, or marking comments, is answered\n${SHOW_USAGE}`);
+  return { groups, fyi: args.includes("--fyi"), labels, labelsFile: one("--labels"), files, despite, choices, questions, open: args.includes("--open"), title: one("--title"), ask: one("--ask"), asks: many("--ask"), project: one("--project"), replaces: one("--replaces"), question: questions ? undefined : one("--question"), as: one("--as"), role: one("--role"), inbox: one("--inbox"), on: one("--on"), working: many("--working"), done: many("--done"), note: one("--note"), sub: one("--sub"), status: one("--status"), states: one("--states")?.split(",").map((s) => s.trim()).filter(Boolean), sign: one("--sign"), clip: one("--clip"), render: one("--render") };
 }
 
 /** A --labels file's labels, as feed_post takes them: a list, or { "labels": [...] } (raea media sheet's OUT.labels.json). */
@@ -189,7 +210,7 @@ export function showVerb(ask: Ask, args: string[], cwd: string, env: Record<stri
   if (a.done.length && !a.replaces) throw new Error(`--done with files settles comments on the item they replace: add --replaces ITEM\n${SHOW_USAGE}`);
   if (a.labelsFile !== undefined && !listed) throw new Error(`--labels ${a.labelsFile}: its labels weren't read (raea's own handler reads the file)`);
   const labels = a.labels.length ? a.labels : listed;
-  const r = ask("show", { ...(labels?.length ? { labels } : {}), files: a.files, despite: a.despite, title: a.title, ask: askWith(a.ask, a.despite), question: a.question, choices: a.choices, questions: a.questions, open: a.open, project: a.project, replaces: a.replaces, cwd, by }) as
+  const r = ask("show", { ...(labels?.length ? { labels } : {}), ...(a.fyi ? { intent: "fyi" } : {}), ...(a.groups.length ? { groups: a.groups } : {}), files: a.files, despite: a.despite, title: a.title, ask: askWith(a.ask, a.despite), question: a.question, choices: a.choices, questions: a.questions, open: a.open, project: a.project, replaces: a.replaces, cwd, by }) as
     | { opened: string[] }
     | { kind: "item" | "composition"; id: string; type: string; title: string; project: string; workspace: string; inbox: string; brought?: boolean };
   if ("opened" in r) return `The raea app isn't on this Mac, so ${r.opened.length === 1 ? "it opened" : `${r.opened.length} files opened`} in the Mac's own viewer: nothing was posted and nothing comes back. Install raea (raea.io) to show work as items the person can answer.\n`;
@@ -213,7 +234,9 @@ export function showVerb(ask: Ask, args: string[], cwd: string, env: Record<stri
       ? `Shown in the raea app: "${r.title}" (${r.type}, item ${r.id}, project ${r.project} in ${r.workspace}); the window is on it.`
       : `Posted in the raea app: "${r.title}" (${r.type}, item ${r.id}, project ${r.project} in ${r.workspace}), with a notice; the window stayed where the person is.`,
     ...settled,
-    `What the person sends on it (notes, edits, picks, answers, results) comes to ${inbox}, one JSON line each. Follow it (tail -n0 -F ${inbox}, or your harness's monitor) and answer each; a next version is raea show --replaces ${r.id} FILE.`,
+    a.fyi
+      ? `Only to look at: when they've seen it, {"kind":"seen"} comes to ${inbox}; nothing to wait for.`
+      : `What the person sends on it (notes, edits, picks, answers, results) comes to ${inbox}, one JSON line each. Follow it (tail -n0 -F ${inbox}, or your harness's monitor) and answer each; a next version is raea show --replaces ${r.id} FILE.`,
     "",
   ].join("\n");
 }

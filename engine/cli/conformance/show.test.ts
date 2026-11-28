@@ -110,3 +110,41 @@ describe("labelsIn", () => {
     expect(() => labelsIn('{"text":"a"}', "l.json")).toThrow(/--labels l.json is a list of labels/);
   });
 });
+
+// Shane 11-28: "some things I'm not approving, I'm just acknowledging"; "the agent can go 'let me add a label here'".
+// --fyi and --group go to the host (apps/app host/show.ts ShowBody.intent, .groups), which hands them to the review.
+describe("raea show --fyi and --group", () => {
+  const run = (args: string[]) => {
+    const ops: [string, Record<string, unknown>][] = [];
+    const ask = (op: string, b: Record<string, unknown>) => {
+      ops.push([op, b]);
+      if (op === "harness") return { name: "Claude Code", pid: 7 };
+      return { kind: "item", id: "i-1", type: "look", title: "Lobby", project: "shop", workspace: "Work", inbox: "/inbox.jsonl" };
+    };
+    const out = showVerb(ask, args, "/work/shop", { CLAUDECODE: "1", CLAUDE_CODE_SESSION_ID: "abcdef123" });
+    return { out, body: ops.find(([op]) => op === "show")?.[1] };
+  };
+
+  test("--fyi sends a look-only show, and says nothing waits on it", () => {
+    const { out, body } = run(["lobby.png", "--fyi"]);
+    expect(body).toMatchObject({ intent: "fyi", files: ["/work/shop/lobby.png"] });
+    expect(out).toContain(`{"kind":"seen"}`);
+    expect(run(["lobby.png"]).body?.intent).toBeUndefined();
+  });
+
+  test("each --group holds the files after it, titled before the colon and said after it", () => {
+    const { body } = run(["--group", "Day: sun through the doors", "a.png", "b.png", "--group", "Night", "c.png", "--title", "Lobby"]);
+    expect(body?.files).toEqual(["/work/shop/a.png", "/work/shop/b.png", "/work/shop/c.png"]);
+    expect(body?.groups).toEqual([
+      { title: "Day", says: "sun through the doors", files: ["/work/shop/a.png", "/work/shop/b.png"] },
+      { title: "Night", files: ["/work/shop/c.png"] },
+    ]);
+    expect(run(["a.png"]).body?.groups).toBeUndefined();
+  });
+
+  test("a group with no files, or --fyi on a question, is refused", () => {
+    expect(() => run(["a.png", "--group", "Empty"])).toThrow(/has no files/);
+    expect(() => run(["--group", ": no title", "a.png"])).toThrow(/is a title/);
+    expect(() => run(["--question", "Which?", "--choice", "A", "--choice", "B", "--fyi"])).toThrow(/--fyi/);
+  });
+});

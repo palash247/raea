@@ -55,6 +55,11 @@ fn said(l: &Value) -> String {
         "result" => format!("a result{on}: {text}"),
         "correction" => format!("a correction{on}: {text}"),
         "sign" => format!("a sign-off{on} (ask {})", l["ask"]),
+        // a show only to be looked at (raea show --fyi), looked at: Got it, with a word or none
+        "seen" => {
+            let word = text.strip_prefix("Seen").unwrap_or(&text).trim_start_matches(':').trim();
+            if word.is_empty() { format!("seen{on}") } else { format!("seen{on}: {word}") }
+        }
         k => format!("{}{on}: {text}", if k.is_empty() { "something" } else { k }),
     };
     format!("- {what}")
@@ -68,6 +73,10 @@ pub fn told(agent: &str, v: &Value) -> Option<String> {
         return None;
     }
     let list = lines.iter().map(said).collect::<Vec<_>>().join("\n");
+    // only Got it on what was shown to look at: nothing to take up
+    if lines.iter().all(|l| l["kind"].as_str() == Some("seen")) {
+        return Some(format!("raea: the person has looked at what you showed them (your inbox, ~/.raea/inbox/{inbox}.jsonl):\n{list}\nNothing to do about it; carry on."));
+    }
     Some(format!(
         "raea: the person just sent this from the raea app (your inbox, ~/.raea/inbox/{inbox}.jsonl; marked read, so the app shows it as read):\n{list}\nTake it up now, before going on: it may change what you're doing. What you say next shows under your session in their feed; answer an item with raea show --on ITEM --note LINE, or post the next version with raea show FILE --replaces ITEM."
     ))
@@ -95,6 +104,12 @@ mod tests {
         assert_eq!(said(&next[0]), "- a note on item i-1 \"Board\": hills taller");
         assert_eq!(std::fs::read_to_string(d.join("claude-code-abcd1234.read")).unwrap(), std::fs::metadata(&f).unwrap().len().to_string());
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn seen_is_said_as_seen_and_asks_nothing() {
+        assert_eq!(said(&json!({"kind": "seen", "item": "i-2", "title": "Lobby", "text": "Seen"})), "- seen on item i-2 \"Lobby\"");
+        assert_eq!(said(&json!({"kind": "seen", "item": "i-2", "title": "Lobby", "text": "Seen: lovely"})), "- seen on item i-2 \"Lobby\": lovely");
     }
 
     #[test]
