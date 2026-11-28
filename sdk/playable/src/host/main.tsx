@@ -86,6 +86,8 @@ function boot() {
   onAdEvent((e) => {
     events.push(e.kind);
     if (e.kind === "end") over = true;
+    // the preview page inside raea's review (a sandboxed frame) tells the review, which shows the events beside it
+    if (network === "preview" && window.parent !== window) window.parent.postMessage({ raeaPlayable: e.kind }, "*");
   });
 
   const draw = () => {
