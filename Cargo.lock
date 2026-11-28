@@ -13957,6 +13957,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "raea-app-playable"
+version = "0.1.0"
+dependencies = [
+ "dunce",
+ "raea-io-home",
+ "raea-runtime-bundle",
+ "regex",
+ "serde_json",
+ "zip",
+]
+
+[[package]]
 name = "raea-app-registry"
 version = "0.1.0"
 dependencies = [
@@ -14292,6 +14304,7 @@ dependencies = [
  "raea-app-media",
  "raea-app-notes",
  "raea-app-play",
+ "raea-app-playable",
  "raea-app-scene",
  "raea-app-solid",
  "raea-app-sound",

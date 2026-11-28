@@ -29,7 +29,8 @@ fn spec(p: &Path) -> String {
 }
 
 /// `entry` (TypeScript source) bundled into `out` by raea-bundle's library (engine/bundle/src/script.rs's resolution); `extra`
-/// are bundle.ts's flags (--define K=V, --alias SPEC=PATH, --node-stub a,b).
+/// are bundle.ts's flags (--define K=V, --alias SPEC=PATH, --node-stub a,b), and --minify 1 and --inline 1 (a page that
+/// carries its files: engine/bundle inline.rs).
 pub fn bundle_entry(entry: &str, out: &Path, extra: &[&str]) -> R<()> {
     let out = &std::path::absolute(out).map_err(|e| format!("{}: {e}", out.display()))?;
     let work = std::env::temp_dir().join(format!("raea-cli-e{}-{:?}", std::process::id(), std::thread::current().id()));
@@ -41,6 +42,7 @@ pub fn bundle_entry(entry: &str, out: &Path, extra: &[&str]) -> R<()> {
     // in process by raea-bundle's library: the engine's resolution (engine/bundle/src/script.rs) and the flags
     {
         let (mut defines, mut aliases, mut stubs) = (serde_json::Map::new(), serde_json::Map::new(), Vec::new());
+        let (mut minify, mut inline) = (false, false);
         let mut it = extra.iter();
         while let Some(flag) = it.next() {
             let Some(v) = it.next() else { break };
@@ -56,6 +58,8 @@ pub fn bundle_entry(entry: &str, out: &Path, extra: &[&str]) -> R<()> {
                     }
                 }
                 "--node-stub" => stubs.extend(v.split(',').filter(|s| !s.is_empty()).map(|s| Value::from(s))),
+                "--minify" => minify = *v != "0",
+                "--inline" => inline = *v != "0",
                 _ => {}
             }
         }
@@ -64,6 +68,8 @@ pub fn bundle_entry(entry: &str, out: &Path, extra: &[&str]) -> R<()> {
             "script": {"js": js, "motion": root.join("sdk/raea/src"), "shell": root.join("sdk/shell/src/index.ts"),
                 "aliases": aliases, "stubs": stubs},
             "defines": defines,
+            "minify": minify,
+            "inline": inline,
         });
         let r = inproc::bundle(&work.join("entry.ts"), opts);
         let _ = std::fs::remove_dir_all(&work);

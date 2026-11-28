@@ -16,6 +16,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 pub mod edit;
+pub mod inline;
 pub mod script;
 pub mod stamp;
 pub mod z3;
@@ -41,6 +42,10 @@ pub struct Options {
     pub edit: Option<edit::Edit>,
     /// each element the edit's own files write stamped with its place in the code (stamp.rs; the app's editor asks)
     pub stamps: bool,
+    /// minified (a playable's page, which ad networks cap at 5 MB)
+    pub minify: bool,
+    /// imported pictures, sounds, models and .bin tables carried in the script (inline.rs), not named by path
+    pub inline: bool,
 }
 
 /// `entry` bundled into one browser script and its CSS.
@@ -61,6 +66,7 @@ pub fn bundle_with(entry: &Path, o: Options) -> Result<Bundle, String> {
         // no `//#region <path>` before each module: its path names the work folder (raea-motion-b<pid>), so every
         // process's bundle differed and the incremental bake saw every function change (lightspeed T3)
         experimental: Some(ExperimentalOptions { attach_debug_info: Some(AttachDebugInfo::None), ..Default::default() }),
+        minify: o.minify.then_some(rolldown_common::RawMinifyOptions::Bool(true)),
         ..Default::default()
     };
     let stamps = if o.stamps {
@@ -84,6 +90,9 @@ pub fn bundle_with(entry: &Path, o: Options) -> Result<Bundle, String> {
         s.spawn(move || {
             rt.block_on(async move {
                 let mut plugins = vec![Pluginable::new_shared(css)];
+                if o.inline {
+                    plugins.push(Pluginable::new_shared(inline::Inline));
+                }
                 if let Some(s) = stamps {
                     plugins.push(Pluginable::new_shared(s));
                 }
@@ -320,7 +329,7 @@ pub mod ffi {
         1
     }
 
-    /// `entry` (a path, UTF-8) bundled with `opts` (JSON: {"z3": bool, "edit": {"dir", "js"}, "script": {..}, "defines", "stamps": bool}); returns JSON, {"js","css"} or {"error"}, to
+    /// `entry` (a path, UTF-8) bundled with `opts` (JSON: {"z3": bool, "edit": {"dir", "js"}, "script": {..}, "defines", "stamps": bool, "minify": bool, "inline": bool}); returns JSON, {"js","css"} or {"error"}, to
     /// be freed with raea_bundle_free
     ///
     /// # Safety
@@ -344,7 +353,8 @@ pub mod ffi {
                 js: path(&e["js"]),
                 work: std::path::absolute(&entry).ok().and_then(|p| p.parent().map(|d| d.to_path_buf())).unwrap_or_default(),
             });
-            let o = super::Options { z3: opts["z3"].as_bool().unwrap_or(false), script, defines, edit, stamps: opts["stamps"].as_bool().unwrap_or(false) };
+            let on = |k: &str| opts[k].as_bool().unwrap_or(false);
+            let o = super::Options { z3: on("z3"), script, defines, edit, stamps: on("stamps"), minify: on("minify"), inline: on("inline") };
             match super::bundle_with(std::path::Path::new(&entry), o) {
                 Ok(b) => serde_json::json!({"js": b.js, "css": b.css}),
                 Err(e) => serde_json::json!({"error": e}),

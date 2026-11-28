@@ -23,7 +23,8 @@ pub struct Script {
     pub motion: PathBuf,
     /// sdk/shell/src/index.ts
     pub shell: PathBuf,
-    /// `--alias SPEC=PATH`
+    /// `--alias SPEC=PATH`; a SPEC ending in `/` (`three/=DIR`) is a package and every subpath of it, resolved from DIR
+    /// (a folder whose node_modules holds it) wherever it's imported, so the bundle has one copy
     pub aliases: HashMap<String, PathBuf>,
     /// `--node-stub a,b`
     pub stubs: Vec<String>,
@@ -46,7 +47,12 @@ pub struct ScriptResolve(pub Script);
 impl ScriptResolve {
     /// `spec` as the engine's node_modules resolves it (Rolldown's resolver, from a file in sdk/react/js)
     async fn from_engine(&self, ctx: &PluginContext, spec: &str) -> anyhow::Result<Option<HookResolveIdOutput>> {
-        let importer = self.0.js.join("_raea.js");
+        self.from_dir(ctx, spec, &self.0.js).await
+    }
+
+    /// `spec` as `dir`'s node_modules resolves it
+    async fn from_dir(&self, ctx: &PluginContext, spec: &str, dir: &Path) -> anyhow::Result<Option<HookResolveIdOutput>> {
+        let importer = dir.join("_raea.js");
         let opts = rolldown_plugin::PluginContextResolveOptions { skip_self: true, ..Default::default() };
         match ctx.resolve(spec, Some(&importer.to_string_lossy()), Some(opts)).await? {
             Ok(r) => Ok(Some(HookResolveIdOutput::from_id(r.id.as_str()))),
@@ -83,6 +89,9 @@ impl Plugin for ScriptResolve {
         let importer = args.importer.unwrap_or("(the entry)");
         if let Some(p) = s.aliases.get(spec) {
             return Ok(path_id(p));
+        }
+        if let Some((_, dir)) = s.aliases.iter().find(|(k, _)| k.strip_suffix('/').is_some_and(|pkg| spec == pkg || spec.starts_with(k.as_str()))) {
+            return self.from_dir(ctx, spec, dir).await;
         }
         match spec {
             "bun:test" | "vitest" | "@jest/globals" => return Ok(path_id(&s.js.join("shims/test.ts"))),
