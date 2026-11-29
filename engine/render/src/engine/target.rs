@@ -2,7 +2,7 @@
 //! raea-runtime-gpuframe), the render world's diagnostics forwarded.
 
 use super::*;
-pub(crate) use raea_sys_viewbox::{TagRowTarget, ViewBox, tag_row_view};
+pub(crate) use raea_sys_viewbox::{TagRowTarget, ViewBox, sub_view_frusta, tag_row_view};
 
 /// Bevy's render diagnostics (each pass's elapsed time, `render/...`): each new measurement into the run's totals (stats.read, the stats table: nobuild NB2a), the smoothed ones into its trace once a second.
 #[cfg(feature = "native")]

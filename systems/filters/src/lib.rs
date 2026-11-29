@@ -7,6 +7,7 @@
 //! The passes work as Chrome's do: on premultiplied, sRGB-encoded values (no linearising), blur radii scaled by the
 //! layer's transform; edges are transparent (CSS's `EdgeMode::None`).
 
+mod emoji;
 mod painter;
 mod passes;
 mod premul;

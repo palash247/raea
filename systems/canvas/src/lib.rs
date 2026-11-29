@@ -143,11 +143,13 @@ pub(crate) fn page_options() -> usvg::Options<'static> {
 /// Where a video's or a picture's src is as a file, for drawing it on a canvas (`videos`).
 static VIDEO_PATHS: std::sync::RwLock<Option<fn(&str) -> Option<std::path::PathBuf>>> = std::sync::RwLock::new(None);
 
-/// A src as a file: by the host's roots (`videos`), else as a path (a file:// URL's too).
+/// A src as a file: by the host's roots (`videos`), else as a path (a file:// URL's too); a src that is a file as it
+/// stands (a loaded Image's currentSrc, the file its host found: #260) is that file whatever the roots make of it.
 fn media_file(src: &str) -> Option<std::path::PathBuf> {
+    let plain = std::path::PathBuf::from(src.strip_prefix("file://").unwrap_or(src));
     match *VIDEO_PATHS.read().unwrap() {
-        Some(f) => f(src),
-        None => Some(std::path::PathBuf::from(src.strip_prefix("file://").unwrap_or(src))),
+        Some(f) => f(src).filter(|p| p.exists() || !(plain.is_absolute() && plain.is_file())).or(Some(plain)),
+        None => Some(plain),
     }
 }
 

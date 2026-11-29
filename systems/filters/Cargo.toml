@@ -14,4 +14,7 @@ blitz-paint = { version = "=0.3.0-beta.4", default-features = false }
 # every call's arguments hashed, so the same print draws the same picture
 rustc-hash = "2"
 vello = { version = "=0.11.0", default-features = false, features = ["wgpu"] }
+# a bitmap emoji's strike and its PNG, for the grey ones Vello's glyph run skips (emoji.rs, #262): Vello's own versions
+skrifa = "0.44.0"
+png = "0.18.1"
 wgpu = "=30.0.1"

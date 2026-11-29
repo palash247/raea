@@ -4,6 +4,7 @@
 // frame draws runs at the next frame. `new Image()` loads: setting its src fires load (and onload) on the next microtask,
 // so a preload resolves, and by then naturalWidth and naturalHeight are the picture's size (#253): a data: URL's from its
 // header, a file's or URL's from the host (native asset.load, which finds staticFile's /media/ paths as <Img> does).
+// currentSrc is then the file the host found, which a canvas's drawImage draws from (#260).
 // width and height are the ones given (the constructor's, or set) else the natural size, as a browser has them. A file
 // the host can't find fires error (and onerror) instead. Under plain bun, with no host, a file's size stays 0.
 
@@ -59,13 +60,14 @@ export function frameCallbacks(f: number, fps: number): void {
 
 type Listener = (e: { type: string; target: unknown; currentTarget: unknown }) => void;
 
-/** A picture's size: a data: URL's from its header, anything else from the host (asset.load); null when it has none
- *  (no host, or a format the header doesn't say). Throws the host's error for a file that isn't there. */
-function pictureSize(src: string): [number, number] | null {
-  if (src.startsWith("data:")) return sniffSize(src);
-  if (src.startsWith("blob:") || !hasNative()) return null;
+/** A picture's size, and the file the host found for it: a data: URL's size from its header, anything else from the host
+ *  (asset.load); no size when it has none (no host, or a format the header doesn't say). Throws the host's error for a
+ *  file that isn't there. */
+function picture(src: string): { size: [number, number] | null; file?: string } {
+  if (src.startsWith("data:")) return { size: sniffSize(src) };
+  if (src.startsWith("blob:") || !hasNative()) return { size: null };
   const got = native("asset.load", { path: src });
-  return got && typeof got.width === "number" && typeof got.height === "number" ? [got.width, got.height] : null;
+  return { size: got && typeof got.width === "number" && typeof got.height === "number" ? [got.width, got.height] : null, file: typeof got?.path === "string" ? got.path : undefined };
 }
 
 /** A preloadable image: its src set, load fires, with the picture's size. */
@@ -75,6 +77,10 @@ class FrameImage {
   complete = true;
   naturalWidth = 0;
   naturalHeight = 0;
+  /** the picture as it loaded: the file the host found for the src (staticFile's /media/x is the project's media/x),
+   *  which is what a canvas's drawImage draws from (#260: read back off the page, a canvas has no project folder to
+   *  find /media/ in, and the picture drew nothing); "" until it loads, as in a browser */
+  currentSrc = "";
   alt = "";
   crossOrigin: string | null = null;
   decoding = "auto";
@@ -116,14 +122,16 @@ class FrameImage {
     this.complete = false;
     this.naturalWidth = 0;
     this.naturalHeight = 0;
+    this.currentSrc = "";
     const load = ++this.#loads;
     queueMicrotask(() => {
       // a src set again before this one loaded: only the last one's load fires, as in a browser
       if (load !== this.#loads) return;
       let type = "load";
       try {
-        const size = pictureSize(src);
+        const { size, file } = picture(src);
         if (size) [this.naturalWidth, this.naturalHeight] = size;
+        this.currentSrc = file ?? src;
       } catch (err) {
         type = "error";
         console.warn(`new Image(): ${src} didn't load: ${err instanceof Error ? err.message : String(err)}`);

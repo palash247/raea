@@ -68,6 +68,29 @@ pub fn tag_row_view(t: Res<TagRowTarget>, images: Res<Assets<Image>>, view_box: 
     }
 }
 
+/// A camera with a sub view culls by that view. Bevy's update_frusta takes the projection's whole view at the target's
+/// shape, so with a box wider than the frame (1080 x 389 in a 1080 x 600 frame, the same field of view up and down) a
+/// mesh inside the box's view and outside the frame's was culled and never drawn: a curved shelf's side cards, where
+/// the same cards turned the other way reached into the frame's view and drew (#261). After Bevy's own frusta, before
+/// visibility is checked; a camera whose sub view went gets Bevy's frustum back.
+pub fn sub_view_frusta(mut ours: Local<bevy::platform::collections::HashSet<Entity>>, mut q: Query<(Entity, &Camera, &GlobalTransform, &Projection, &mut bevy::camera::primitives::Frustum)>) {
+    for (e, c, at, p, mut f) in &mut q {
+        let next = match c.sub_camera_view.as_ref() {
+            Some(v) => {
+                ours.insert(e);
+                let clip_from_world = p.get_clip_from_view_for_sub(v) * at.affine().inverse();
+                bevy::camera::primitives::Frustum(bevy::shape::ViewFrustum::from_clip_from_world_custom_far(&clip_from_world, &at.translation(), &at.back(), p.far()))
+            }
+            None if ours.remove(&e) => p.compute_frustum(at),
+            None => continue,
+        };
+        // written only when it moves, so the frustum reads as changed when it is
+        if (0..6).any(|i| next.half_spaces[i].normal() != f.half_spaces[i].normal() || next.half_spaces[i].d() != f.half_spaces[i].d()) {
+            *f = next;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -124,6 +147,30 @@ mod tests {
         app.world_mut().entity_mut(cam).remove::<Overscan>();
         app.update();
         assert!(app.world().get::<Camera>(cam).unwrap().sub_camera_view.is_none());
+    }
+
+    #[test]
+    fn a_wide_box_culls_by_its_own_view() {
+        use bevy::camera::primitives::{Frustum, Sphere};
+        // #261's shapes on this 600 x 600 target: fov 30 up and down, the frame 1.8 wide to 1 high and a box 600 x 216
+        // (1080 x 389's shape); a point 1.7 to the side, 3 ahead, is outside the frame's view (half of it is 1.45
+        // wide there) and inside the box's (2.23)
+        let (mut app, cam, _) = app();
+        app.add_systems(Update, sub_view_frusta.after(tag_row_view));
+        let p = PerspectiveProjection { fov: 30f32.to_radians(), aspect_ratio: 1080.0 / 600.0, ..default() };
+        let whole = Projection::Perspective(p.clone()).compute_frustum(&GlobalTransform::IDENTITY);
+        app.world_mut().entity_mut(cam).insert((Projection::Perspective(p), GlobalTransform::IDENTITY, whole));
+        let card = Sphere { center: bevy::math::Vec3A::new(1.7, 0.0, -3.0), radius: 0.05 };
+        let seen = |app: &App| app.world().get::<Frustum>(cam).unwrap().intersects_sphere(&card, true);
+        app.update();
+        assert!(!seen(&app), "outside the frame's view");
+        app.world_mut().resource_mut::<ViewBox>().0 = Some([0, 100, 600, 216]);
+        app.update();
+        assert!(seen(&app), "inside the box's view");
+        // the box goes: Bevy's frustum again
+        app.world_mut().resource_mut::<ViewBox>().0 = None;
+        app.update();
+        assert!(!seen(&app));
     }
 
     #[test]

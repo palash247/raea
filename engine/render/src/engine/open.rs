@@ -225,6 +225,8 @@ impl Engine {
         image.texture_descriptor.view_formats = &[TextureFormat::Rgba8Unorm];
         let target = app.world_mut().resource_mut::<Assets<Image>>().add(image);
         app.insert_resource(TagRowTarget(target.clone())).init_resource::<ViewBox>().add_systems(PostUpdate, tag_row_view.before(bevy::camera::CameraUpdateSystems));
+        // a camera drawing a box's view culls by it (#261), once Bevy has made its own frusta
+        app.add_systems(PostUpdate, sub_view_frusta.after(bevy::camera::visibility::VisibilitySystems::UpdateFrusta).before(bevy::camera::visibility::VisibilitySystems::CheckVisibility));
         // a free camera over the scene (docs/preview.feature PV1c): off until a preview asks for one
         app.init_resource::<raea_sys_frame::view::FreeView>().add_systems(PostUpdate, raea_sys_frame::view::apply.before(bevy::transform::TransformSystems::Propagate));
         // without native nothing ever comes back (frames are read back only to be encoded or analysed)
