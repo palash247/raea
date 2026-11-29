@@ -139,8 +139,8 @@ Feature: The Linux engine, as fast as it can be in the cloud
     Scenario: LX7. The clipping check never makes a render wait
       Given the plan
         | crate            | file                          | lines | job                                                                          |
-        | raea-sys-contact | systems/contact/src/broad.rs  | 160   | a broad phase before the voxels: parts whose boxes don't touch on a frame are never voxelized or tested; a part's voxels kept by its shape and scale, so an unchanged part is voxelized once a render |
-        | raea-sys-contact | systems/contact/src/clip.rs   | 178   | the frames checked on the cores the render leaves idle: Clipping takes each frame as it's drawn since SG4a (docs/stage-guards.feature), so off the render's thread |
+        | raea-sys-clip    | systems/clip/src/broad.rs     | 160   | a broad phase before the voxels: parts whose boxes don't touch on a frame are never voxelized or tested; a part's voxels kept by its shape and scale, so an unchanged part is voxelized once a render |
+        | raea-sys-clip    | systems/clip/src/lib.rs       | 178   | the frames checked on the cores the render leaves idle: Clipping takes each frame as it's drawn since SG4a (docs/stage-guards.feature), so off the render's thread. The clipping check moves here from raea-sys-contact's clip.rs (11-29: contact plus a broad phase would pass 2000 lines), using contact's deepest, Hit and solid cache as its public interface |
       Then edit.tsx's clipping check takes at most its frames' own time (from 96.1 s), and RR0's film's at most 300 ms
       And a render's wall with the check on is within 3% of RAEA_CLIP_CHECK=0
       And the findings are identical on the RR0 film, edit.tsx and the contact fixtures (systems/contact's tests)
