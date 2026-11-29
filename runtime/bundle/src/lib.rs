@@ -28,11 +28,10 @@ mod tests;
 
 pub type R<T> = Result<T, String>;
 
+/// A flag's value (`--out x`): the first of `flags`, each value of a flag given more than once (`--real a --real b`).
 pub fn flag(args: &[String], name: &str) -> Option<String> {
-    args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned()
+    flags(args, name).into_iter().next()
 }
-
-/// Every value a flag given more than once takes, in order (`--real a --real b`).
 pub fn flags(args: &[String], name: &str) -> Vec<String> {
     args.iter().zip(args.iter().skip(1)).filter(|(k, _)| *k == name).map(|(_, v)| v.clone()).collect()
 }
