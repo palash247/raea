@@ -7,6 +7,8 @@
 use raea_sys_kimodo::decode::Motion;
 use raea_sys_kimodo::skeleton::Skeleton;
 
+use glam::Vec3;
+
 /// each fault in centimetres (collision: the deepest a hand or forearm point goes into the torso or head), and
 /// their sum, each over its own allowance: 1 cm of drift, 3 cm of shrug, 5 cm of sinking, 1 cm into the body
 pub struct Score {
@@ -21,20 +23,12 @@ fn idx(sk: &Skeleton, n: &str) -> usize {
     sk.names77.iter().position(|x| x == n).unwrap_or(0)
 }
 
-fn sub(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-fn dot(a: [f32; 3], b: [f32; 3]) -> f32 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
 /// how far p is inside the capsule a-b of radius r (0 outside)
 fn inside(p: [f32; 3], a: [f32; 3], b: [f32; 3], r: f32) -> f32 {
-    let ab = sub(b, a);
-    let t = (dot(sub(p, a), ab) / dot(ab, ab).max(1e-9)).clamp(0.0, 1.0);
-    let q = [a[0] + t * ab[0], a[1] + t * ab[1], a[2] + t * ab[2]];
-    (r - dot(sub(p, q), sub(p, q)).sqrt()).max(0.0)
+    let (p, a, b) = (Vec3::from(p), Vec3::from(a), Vec3::from(b));
+    let ab = b - a;
+    let t = ((p - a).dot(ab) / ab.length_squared().max(1e-9)).clamp(0.0, 1.0);
+    (r - p.distance(a + t * ab)).max(0.0)
 }
 
 fn median(mut v: Vec<f32>) -> f32 {
@@ -61,8 +55,8 @@ pub fn score(m: &Motion, sk: &Skeleton) -> Score {
                 (false, Some(s)) => {
                     let mut far = 0f32;
                     for g in s..f {
-                        let d = sub(j[g][k], j[s][k]);
-                        far = far.max((d[0] * d[0] + d[2] * d[2]).sqrt());
+                        let d = Vec3::from(j[g][k]) - Vec3::from(j[s][k]);
+                        far = far.max(d.x.hypot(d.z));
                     }
                     drift = drift.max(far);
                     start = None;

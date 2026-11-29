@@ -13919,6 +13919,7 @@ dependencies = [
 name = "raea-app-motion"
 version = "0.1.0"
 dependencies = [
+ "glam 0.33.12",
  "raea-io-home",
  "raea-runtime-bundle",
  "raea-sys-kimodo",
