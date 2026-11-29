@@ -198,9 +198,9 @@ const LIVE_PAST: i64 = 3600;
 /// raea-render program drawn by raea-render into `out` (.mp4, .png for one frame, a folder of PNGs). `dir` is where relative media resolves. `wanted`: the frames (all when None).
 pub fn render_bundle(js: &Path, dir: &Path, out: &Path, wanted: Option<Vec<i64>>) -> R<String> {
     // stills of a 3D scene: its engine opened live beside the page (as the fed path opens it), the page laid over each
-    // frame's 3D and each <Screen> painted from the page's own picture of it
+    // frame's 3D and each <Screen> painted from the page's own picture of it. A .png with no --frame is frame 0, drawn as --frame 0 draws it: the frames path gave a camera in a page element (an <R3F> in a box) the whole frame's view (#261)
     let ext = out_ext(out);
-    let stills = (ext == "png" && wanted.as_ref().is_some_and(|w| w.len() == 1)) || ext.is_empty();
+    let stills = (ext == "png" && wanted.as_ref().is_none_or(|w| w.len() == 1)) || ext.is_empty();
     let how = std::env::var_os("RAEA_3D").and_then(|v| v.into_string().ok()).unwrap_or_default();
     // a game: its 3D made frame by frame as it's stepped (rows made beforehand hold every frame's scene: a 10-minute
     // game took 24 GB before its first frame); RAEA_3D=live or =program chooses
@@ -209,21 +209,17 @@ pub fn render_bundle(js: &Path, dir: &Path, out: &Path, wanted: Option<Vec<i64>>
         let video = wanted.is_none() && matches!(ext.as_str(), "mp4" | "mov" | "txt");
         return render_bundle_with(js, dir, out, wanted, video, None, true);
     }
-    // a .png with no --frame is frame 0, drawn as --frame 0 draws it: the frames path below gave a camera in a page element (an <R3F> in a box) the whole frame's view, not its box's (#261)
-    if ext == "png" && wanted.is_none() && how != "files" && let Some(scene) = scene_program_checked(js, dir, 1, Some(&[0]))? {
-        return render_bundle_with(js, dir, out, Some(vec![0]), false, Some(scene), false);
-    }
     if stills && how != "files" {
-        let upto = wanted.as_ref().and_then(|w| w.iter().max()).map_or(0, |f| f + 1);
-        // a still far into a 3D piece: its 3D made live at the still, as a game's is. The rows made beforehand hold a
-        // scene for every frame up to it: raea check --quick's three stills of a 13,175-frame film took 10.4 GB that
-        // way and 0.8 GB live, the same pixels as the film's (SG4a)
-        if how != "program" && upto > LIVE_PAST && raea_runtime_view::gpuview::paint_device().is_some() && wanted.as_deref().is_some_and(|w| crate::fed::stills_live(js, dir, w).unwrap_or(false)) {
+        let still = if ext == "png" && wanted.is_none() { Some(vec![0]) } else { wanted.clone() };
+        let upto = still.as_ref().and_then(|w| w.iter().max()).map_or(0, |f| f + 1);
+        // a still far into a 3D piece: its 3D made live at the still, as a game's is. The rows made beforehand hold a scene for every frame up to it:
+        // raea check --quick's three stills of a 13,175-frame film took 10.4 GB that way and 0.8 GB live, the same pixels as the film's (SG4a)
+        if how != "program" && upto > LIVE_PAST && raea_runtime_view::gpuview::paint_device().is_some() && still.as_deref().is_some_and(|w| crate::fed::stills_live(js, dir, w).unwrap_or(false)) {
             raea_runtime_react::startup_mark("stills past the rows' reach: the 3D made live at each");
-            return render_bundle_with(js, dir, out, wanted, false, None, true);
+            return render_bundle_with(js, dir, out, still, false, None, true);
         }
-        if let Some(scene) = scene_program_checked(js, dir, upto, wanted.as_deref())? {
-            return render_bundle_with(js, dir, out, wanted, false, Some(scene), false);
+        if let Some(scene) = scene_program_checked(js, dir, upto, still.as_deref())? {
+            return render_bundle_with(js, dir, out, still, false, Some(scene), false);
         }
     }
     // a video: fed, its pages handed to the encoder on the GPU (B1d), until a frame holds 3D, which starts it again
