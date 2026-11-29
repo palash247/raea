@@ -20,15 +20,7 @@ pub(crate) struct Solid {
     refs: u32,
 }
 
-/// Built Manifolds by expression, two generations of at most GEN_BYTES each: one asked for again is kept, one made
-/// and not asked for again goes a generation later.
-#[derive(Default)]
-struct Built {
-    now: std::collections::HashMap<String, std::rc::Rc<Manifold>>,
-    old: std::collections::HashMap<String, std::rc::Rc<Manifold>>,
-    bytes: usize,
-}
-
+/// Built Manifolds by expression, two generations of at most GEN_BYTES each (raea-core-shape's Generations).
 const GEN_BYTES: usize = 192 << 20;
 
 /// A Manifold's heap, roughly: its halfedges, vertices, normals and properties, and the collider a boolean builds on
@@ -37,28 +29,14 @@ fn manifold_bytes(m: &Manifold) -> usize {
     m.num_tri() * 250 + 4096
 }
 
-impl Built {
-    fn get(&mut self, expr: &str) -> Option<std::rc::Rc<Manifold>> {
-        if let Some(m) = self.now.get(expr) {
-            return Some(m.clone());
-        }
-        let m = self.old.remove(expr)?;
-        self.hold(expr, m.clone());
-        Some(m)
-    }
-    fn hold(&mut self, expr: &str, m: std::rc::Rc<Manifold>) {
-        let bytes = manifold_bytes(&m) + expr.len();
-        if self.bytes + bytes > GEN_BYTES && !self.now.is_empty() {
-            self.old = std::mem::take(&mut self.now);
-            self.bytes = 0;
-        }
-        self.bytes += bytes;
-        self.now.insert(expr.to_string(), m);
-    }
+/// `m` kept in BUILT for `expr`, weighed by its heap.
+fn keep_built(expr: &str, m: std::rc::Rc<Manifold>) {
+    let weight = manifold_bytes(&m);
+    BUILT.with(|b| b.borrow_mut().hold(expr, m, weight));
 }
 
 thread_local! {
-    static BUILT: std::cell::RefCell<Built> = std::cell::RefCell::new(Built::default());
+    static BUILT: std::cell::RefCell<raea_core_shape::Generations<std::rc::Rc<Manifold>>> = std::cell::RefCell::new(raea_core_shape::Generations::new(GEN_BYTES));
 }
 
 impl Solid {
@@ -67,7 +45,7 @@ impl Solid {
             return Ok(m);
         }
         let m = std::rc::Rc::new(raea_core_shape::solid_or_empty(&self.expr)?);
-        BUILT.with(|b| b.borrow_mut().hold(&self.expr, m.clone()));
+        keep_built(&self.expr, m.clone());
         Ok(m)
     }
 }
@@ -83,7 +61,7 @@ fn arg_text(a: &Value) -> String {
 impl State {
     /// A solid already built: its Manifold kept in BUILT for what asks for it next.
     fn put(&mut self, m: Manifold, expr: String) -> Value {
-        BUILT.with(|b| b.borrow_mut().hold(&expr, std::rc::Rc::new(m)));
+        keep_built(&expr, std::rc::Rc::new(m));
         self.put_later(expr)
     }
 

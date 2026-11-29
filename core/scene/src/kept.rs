@@ -109,13 +109,6 @@ fn hash_props(m: &Map<String, Value>, h: &mut impl Hasher, take: impl Fn(&str) -
     }
 }
 
-/// A part's kept inputs as one number: what its row takes from the frame it's spawned in (its shape, its material's
-/// maps and modes, its words and their glyphs, a model's file). Two frames of a part with the same number make the
-/// same kept columns.
-pub fn spawn_sig(it: &Item) -> u64 {
-    sig(it, false)
-}
-
 /// A standard material's maps whose picture a render swaps frame by frame (raea-sys-material's SwappedMaps,
 /// docs/render-memory.feature RM6): a change of picture keys the map's column instead of cutting the part's track.
 /// The packed roughness and metalness maps are one texture made from two pictures, so they still cut.
@@ -131,8 +124,11 @@ pub fn swaps_maps(it: &Item) -> bool {
         && !["shader", "three", "surface"].iter().any(|k| it.props.contains_key(*k))
 }
 
-/// spawn_sig, with `swapped`: a swapped map's picture left out (whether it has one still counts), as a render keys it
-fn sig(it: &Item, swapped: bool) -> u64 {
+/// A part's kept inputs as one number: what its row takes from the frame it's spawned in (its shape, its material's
+/// maps and modes, its words and their glyphs, a model's file). Two frames of a part with the same number make the
+/// same kept columns. With `swapped`, a swapped map's picture is left out (whether it has one still counts), as a
+/// render keys it (SWAPPED_MAPS) rather than cutting the part's track for it; without, every picture counts.
+pub fn spawn_sig(it: &Item, swapped: bool) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     it.kind.hash(&mut h);
     match it.kind {
@@ -172,7 +168,7 @@ fn sig(it: &Item, swapped: bool) -> u64 {
     h.finish()
 }
 
-/// Tracks cut where a part's kept inputs change: each run of frames with the same spawn_sig is a track of its own
+/// Tracks cut where a part's kept inputs change: each run of frames with the same spawn_sig (swapped maps left out) is a track of its own
 /// (`ID~1`, `ID~2` after the first), so a render's row never holds one frame's shape or words over another frame's.
 pub fn split_kept(tracks: Vec<(String, Vec<Option<Item>>)>) -> Vec<(String, Vec<Option<Item>>)> {
     let mut out = Vec::with_capacity(tracks.len());
@@ -187,7 +183,7 @@ pub fn split_kept(tracks: Vec<(String, Vec<Option<Item>>)>) -> Vec<(String, Vec<
         for (i, slot) in track.into_iter().enumerate() {
             let Some(it) = slot else { continue };
             // a render keys a swapped map's picture (SWAPPED_MAPS) rather than cutting for it
-            let s = sig(&it, true);
+            let s = spawn_sig(&it, true);
             if runs.last().is_none_or(|(r, _)| *r != s) {
                 runs.push((s, vec![None; n]));
             }
@@ -223,7 +219,7 @@ pub struct KeptInputs {
 
 impl KeptInputs {
     pub fn of(it: &Item) -> KeptInputs {
-        KeptInputs { sig: spawn_sig(it), props: it.props.clone(), mat: it.material.as_ref().map(|m| m.props.clone()), shape: it.shape.clone() }
+        KeptInputs { sig: spawn_sig(it, false), props: it.props.clone(), mat: it.material.as_ref().map(|m| m.props.clone()), shape: it.shape.clone() }
     }
 
     /// Whether `it` has the kept inputs these were taken from; when it has, its props are held from now on.
@@ -236,7 +232,7 @@ impl KeptInputs {
         if Arc::ptr_eq(&self.props, &it.props) && held(&self.mat, it.material.as_ref().map(|m| &m.props)) && self.shape == it.shape {
             return true;
         }
-        if spawn_sig(it) != self.sig {
+        if spawn_sig(it, false) != self.sig {
             return false;
         }
         *self = KeptInputs::of(it);

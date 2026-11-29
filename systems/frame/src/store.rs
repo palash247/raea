@@ -76,13 +76,13 @@ pub fn find(world: &World, kind: &str, id: &str) -> Option<Entity> {
 
 /// Add a row at the end; its columns become components.
 pub fn spawn(world: &mut World, t: &Tup) -> Entity {
-    spawn_kept(world, t, |_, _| true)
+    spawn_with(world, t, t.vals.iter())
 }
 
-/// spawn, the columns `keep` turns down left out of the store (the engine's load: spawn_only).
-fn spawn_kept(world: &mut World, t: &Tup, keep: impl Fn(&str, &str) -> bool) -> Entity {
+/// spawn, with only the columns given (the engine's load leaves its spawn_only ones out of the store).
+fn spawn_with<'a>(world: &mut World, t: &Tup, cols: impl Iterator<Item = (&'a String, &'a V)>) -> Entity {
     let e = world.spawn(RowKey { kind: t.kind.clone(), id: t.id.clone() }).id();
-    for (c, v) in t.vals.iter().filter(|(c, _)| keep(&t.kind, c)) {
+    for (c, v) in cols {
         set(world, e, c, v.clone());
     }
     let s = schema(world);
@@ -146,7 +146,7 @@ pub fn spawn_only(kind: &str, col: &str) -> bool {
 /// load, for an engine: the rows without their spawn_only columns (the engine spawns from the rows themselves).
 pub fn load_for_engine(world: &mut World, rows: &[Tup]) -> Vec<Entity> {
     clear(world);
-    rows.iter().map(|t| spawn_kept(world, t, |k, c| !spawn_only(k, c))).collect()
+    rows.iter().map(|t| spawn_with(world, t, t.vals.iter().filter(|(c, _)| !spawn_only(&t.kind, c)))).collect()
 }
 
 /// One value of a row's column (None: the row doesn't have it).

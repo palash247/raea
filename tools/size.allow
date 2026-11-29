@@ -4,10 +4,9 @@
 # 24 GB to a 7.8 GB peak) grew these past the limit while the same folders held other lanes' uncommitted GI/RT work;
 # split them once that lands, and take the new sizes
 2036 crate:raea-render
-2063 crate:raea-runtime-calls
+2041 crate:raea-runtime-calls
 2006 crate:raea-runtime-scene
 2014 crate:raea-sys-frame
-2247 crate:raea-sys-material
+2242 crate:raea-sys-material
 502 engine/render/src/engine.rs
-501 runtime/calls/src/solid.rs
-629 systems/material/src/maps.rs
+628 systems/material/src/maps.rs

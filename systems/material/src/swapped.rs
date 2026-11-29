@@ -12,7 +12,7 @@ use raea_core_program::eval::Tup;
 use raea_core_program::ir::V;
 use raea_sys_frame::FrameRows;
 
-use crate::maps::{data_picture, map_image, MapKind};
+use crate::maps::{map_image, panel_picture, MapKind};
 
 /// One map of a part whose picture is keyed: its column, how it's read, and the picture it shows now.
 struct Slot {
@@ -78,11 +78,7 @@ pub fn sync_swapped_maps(
             if src == slot.shown || src.is_empty() || src.starts_with("render:") {
                 continue;
             }
-            let pic = if src.starts_with("data:") {
-                data_picture(&src)
-            } else {
-                raea_sys_frame::resolve_src(&[], &src, &sw.dir).and_then(|p| image::open(&p).map(|i| i.to_rgba8()).map_err(|err| format!("{}: {err}", p.display())))
-            };
+            let pic = panel_picture(&src, &[], &sw.dir);
             match pic {
                 Ok(pic) => changed.push((i, images.add(map_image(pic, slot.kind, sw.repeat, slot.sampling.as_ref())))),
                 Err(err) => warn!("a swapped map ({}): {src}: {err}", slot.col),

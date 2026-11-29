@@ -128,9 +128,8 @@ fn bc7_chain(pic: &image::RgbaImage, srgb: bool) -> Option<(Vec<u8>, u32, u32, u
     if out.len() != size {
         return None;
     }
-    if let (Some(d), Some(p)) = (&dir, &path) {
-        let part = d.join(format!(".{}.{}.part", &name.as_str()[..32], std::process::id()));
-        let _ = std::fs::create_dir_all(d).and_then(|_| std::fs::write(&part, &out)).and_then(|_| std::fs::rename(&part, p));
+    if let Some(p) = &path {
+        let _ = raea_io_home::write_whole(p, &out);
     }
     Some((out, levels, w, h))
 }
