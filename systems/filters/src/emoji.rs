@@ -34,13 +34,17 @@ pub(crate) fn rgba(data: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
     let mut buf = vec![0; reader.output_buffer_size()?];
     let info = reader.next_frame(&mut buf).ok()?;
     buf.truncate(info.buffer_size());
-    let px = match info.color_type {
-        png::ColorType::Rgba => buf,
-        png::ColorType::GrayscaleAlpha => buf.chunks_exact(2).flat_map(|p| [p[0], p[0], p[0], p[1]]).collect(),
-        png::ColorType::Rgb => buf.chunks_exact(3).flat_map(|p| [p[0], p[1], p[2], 255]).collect(),
-        png::ColorType::Grayscale => buf.iter().flat_map(|&g| [g, g, g, 255]).collect(),
-        png::ColorType::Indexed => return None,
-    };
+    if info.color_type == png::ColorType::Indexed {
+        return None;
+    }
+    // each pixel's samples as four: grey (1 or 2 samples) spread over the three colours, and alpha the last sample
+    // of an even count, opaque otherwise
+    let n = info.color_type.samples();
+    let mut px = Vec::with_capacity(buf.len() / n * 4);
+    for p in buf.chunks_exact(n) {
+        let a = if n % 2 == 0 { p[n - 1] } else { 255 };
+        px.extend_from_slice(&if n < 3 { [p[0], p[0], p[0], a] } else { [p[0], p[1], p[2], a] });
+    }
     (px.len() as u64 == u64::from(info.width) * u64::from(info.height) * 4).then_some((info.width, info.height, px))
 }
 
@@ -48,7 +52,7 @@ pub(crate) fn rgba(data: &[u8]) -> Option<(u32, u32, Vec<u8>)> {
 /// run for Vello; None when the run has none (every font without bitmaps, nearly every emoji).
 pub(crate) fn skipped(font: &FontData, font_size: f32, glyph_transform: Option<Affine>, glyphs: impl Iterator<Item = Glyph> + Clone) -> Option<(Vec<Glyph>, Vec<(ImageData, Affine)>)> {
     let key = (font.data.id(), font.index);
-    let known = FONTS.with(|f| f.borrow().get(&key).copied());
+    let known = FONTS.with_borrow(|f| f.get(&key).copied());
     if known == Some(None) {
         return None;
     }
