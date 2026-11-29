@@ -11,7 +11,11 @@
 //!   keyed on a mesh, as the standard material's: col_r col_g col_b, emissive emissive_k, opacity; and the toon's own
 //!   sh_r sh_g sh_b (an animated shadow colour), rim_k, spec_k, outline_w
 
-use super::*;
+use std::collections::{BTreeMap, HashMap};
+
+use bevy::prelude::*;
+use raea_core_program::ir::V;
+use raea_sys_frame::*;
 use bevy::light::{NotShadowCaster, NotShadowReceiver};
 use bevy::mesh::{MeshVertexBufferLayoutRef, VertexAttributeValues};
 use bevy::pbr::{ExtendedMaterial, MaterialExtension, MaterialPipeline, MaterialPipelineKey, MaterialPlugin};
@@ -87,8 +91,11 @@ impl Material for OutlineMaterial {
 
 /// The shaders and the two materials, on every engine (nothing is compiled until a toon part draws).
 pub fn install(app: &mut App) {
-    bevy::asset::embedded_asset!(app, "toon.wesl");
-    bevy::asset::embedded_asset!(app, "toon_outline.wesl");
+    // embedded where raea-sys-material had them, the path a composition names (<ShaderConstants shader=...>)
+    let embedded = app.world_mut().resource_mut::<bevy::asset::io::embedded::EmbeddedAssetRegistry>();
+    for (name, src) in [("toon.wesl", include_bytes!("toon.wesl").as_slice()), ("toon_outline.wesl", include_bytes!("toon_outline.wesl").as_slice())] {
+        embedded.insert_asset(std::path::PathBuf::new(), &std::path::Path::new("raea_sys_material").join(name), src);
+    }
     app.add_plugins((MaterialPlugin::<ToonMaterial>::default(), MaterialPlugin::<OutlineMaterial>::default()));
 }
 

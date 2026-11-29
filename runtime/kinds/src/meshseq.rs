@@ -33,7 +33,7 @@ pub(super) fn cloth_columns(p: &mut Program, row: &mut BTreeMap<String, V>, id: 
 /// Numeric props of a sequence and the columns they key (the default when a frame leaves one out).
 const KEYED: &[(&str, &str, f64)] = &[("frame", "frame", 0.0), ("roughness", "rough", 0.3), ("metalness", "metal", 0.0)];
 
-pub(super) fn rows(tracks: &[Track], p: &mut Program) {
+pub fn rows(tracks: &[Track], p: &mut Program) {
     for (k, (_, track)) in tracks.iter().enumerate() {
         let its = filled(track);
         let id = format!("meshseq{k}");

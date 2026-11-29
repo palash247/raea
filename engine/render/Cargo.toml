@@ -44,6 +44,9 @@ raea-sys-environment = { path = "../../systems/environment" }
 raea-sys-look = { path = "../../systems/look" }
 raea-sys-compose = { path = "../../systems/compose" }
 raea-sys-material = { path = "../../systems/material" }
+raea-sys-toon = { path = "../../systems/toon" }
+# raea's modules as Bevy plugins (RaeaPlugins), a crate of their own
+raea-render-plugins = { path = "plugins" }
 raea-sys-framepass = { path = "../../systems/framepass" }
 raea-sys-compute = { path = "../../systems/compute" }
 raea-sys-phase = { path = "../../systems/phase" }

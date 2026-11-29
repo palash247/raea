@@ -47,16 +47,9 @@ pub use aov::Aov;
 
 // a frame's rows, the edit, the clock and the row helpers every pass reads (raea-sys-frame)
 use raea_sys_frame::*;
-use raea_sys_frame::bevy_api;
 use raea_sys_environment as environment;
 use raea_runtime_scene3d as scene3d;
 use raea_sys_look::look;
-use raea_sys_post::outline;
-// composition passes: which pass drew each pixel, and the frame-wide effects held back from some
-use raea_sys_compose::compose;
-use raea_sys_fog_half as fog_half;
-use raea_sys_fog::froxel;
-use raea_sys_fog::froxel_glass;
 use raea_sys_fog::fire;
 // text in the 3D world, a glyph an entity (raea-sys-text3d)
 use raea_sys_text3d as text3d;
@@ -67,34 +60,25 @@ use raea_sys_sprite as sprite2d;
 use raea_sys_grid as grid;
 // footage behind the 3D and a camera's window on a larger view (<Matchmove>)
 use raea_sys_matchmove as matchmove;
-use raea_sys_look::paint;
 use raea_sys_material::decal;
-use raea_sys_compose::passes;
 use raea_sys_screen as screen;
 // the Engine's screens
 #[cfg(feature = "native")]
 mod screens;
-use raea_sys_volume as volume;
 // meshes that cast shadows without being drawn (<Mesh shadow="only">)
 use raea_sys_material::shadow_only;
 use raea_sys_material::shadow_catch;
 // baked simulations played back by the frame (<MeshSequence>, <Goo>) and glitches on any part (physics.tsx)
 use raea_sys_meshseq as meshseq;
 // toon (cel) surfaces and their ink outlines (<MeshToonMaterial>)
-use raea_sys_material::toon;
+use raea_sys_toon as toon;
 use raea_sys_shader as shader_ext;
-// the camera's lens: Fisheye and LensDistortion, a pass after tone mapping
-use raea_sys_post::lens;
 // the camera's motion blur (<MotionBlur>), a function of the frame
 use raea_sys_post::motion_blur;
-use raea_sys_post::cut;
-// Bevy's depth of field, patched to keep the frame's alpha (the paint look's sky)
-use raea_sys_post::dof;
-use raea_sys_post::effect_stack;
 // Bevy plugins compiled in by a crate that registers them, driven by generic rows and stepped by the frame index
 use raea_runtime_plugins as plugins;
-/// raea's modules as Bevy plugins, gathered in RaeaPlugins (docs/sdk.feature S6a)
-pub mod raea_plugins;
+/// raea's modules as Bevy plugins, gathered in RaeaPlugins (raea-render-plugins, docs/sdk.feature S6a)
+pub use raea_render_plugins as raea_plugins;
 
 pub struct Engine {
     app: App,

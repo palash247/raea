@@ -1,8 +1,8 @@
 use super::*;
 
 /// glTF models: the file, its clip and the clip's time (keyed: the component works it out from the frame)
-pub(crate) fn models_rows(tr: &Tracks, names: &[String], p: &mut Program) {
-    for (k, (_, track)) in tr.models.iter().enumerate() {
+pub fn models_rows(tracks: &[Track], names: &[String], p: &mut Program) {
+    for (k, (_, track)) in tracks.iter().enumerate() {
         let its = filled(&track);
         let id = format!("model{k}");
         let mut row = BTreeMap::new();
@@ -64,7 +64,7 @@ pub(crate) fn models_rows(tr: &Tracks, names: &[String], p: &mut Program) {
         // attached to another model's bone: that model's row by its name
         if let Some(a) = first.get("attach") {
             let to = a.get("to").and_then(Value::as_str).unwrap_or("");
-            if let Some(j) = tr.models.iter().position(|(_, t)| t.iter().flatten().next().and_then(|i| i.props.get("name")).and_then(Value::as_str) == Some(to)) {
+            if let Some(j) = tracks.iter().position(|(_, t)| t.iter().flatten().next().and_then(|i| i.props.get("name")).and_then(Value::as_str) == Some(to)) {
                 row.insert("attach_to".into(), V::S(format!("model{j}")));
                 row.insert("attach_bone".into(), V::S(a.get("bone").and_then(Value::as_str).unwrap_or("").into()));
             } else {
@@ -76,7 +76,7 @@ pub(crate) fn models_rows(tr: &Tracks, names: &[String], p: &mut Program) {
             let (mut joints, mut rows) = (Vec::new(), Vec::new());
             for (joint, to) in b {
                 let to = to.as_str().unwrap_or("");
-                match tr.models.iter().position(|(_, t)| t.iter().flatten().next().and_then(|i| i.props.get("name")).and_then(Value::as_str) == Some(to)) {
+                match tracks.iter().position(|(_, t)| t.iter().flatten().next().and_then(|i| i.props.get("name")).and_then(Value::as_str) == Some(to)) {
                     Some(j) => {
                         joints.push(joint.clone());
                         rows.push(format!("model{j}"));
@@ -140,8 +140,8 @@ pub(crate) fn models_rows(tr: &Tracks, names: &[String], p: &mut Program) {
 }
 
 /// pictures in space (raea-render's panel: unlit, painted once, moved by the GPU)
-pub(crate) fn panels_rows(tr: &Tracks, names: &[String], p: &mut Program) {
-    for (k, (_, track)) in tr.panels.iter().enumerate() {
+pub fn panels_rows(tracks: &[Track], names: &[String], p: &mut Program) {
+    for (k, (_, track)) in tracks.iter().enumerate() {
         let its = filled(&track);
         let id = format!("plane{k}");
         let mut row = BTreeMap::new();
@@ -177,8 +177,8 @@ pub(crate) fn panels_rows(tr: &Tracks, names: &[String], p: &mut Program) {
 
 /// decals: the picture and its surface from the first frame; placement, colour and opacity keyed (a stain that
 /// spreads, a label that fades in)
-pub(crate) fn decals_rows(tr: &Tracks, p: &mut Program) {
-    for (k, (_, track)) in tr.decals.iter().enumerate() {
+pub fn decals_rows(tracks: &[Track], p: &mut Program) {
+    for (k, (_, track)) in tracks.iter().enumerate() {
         let its = filled(&track);
         let id = format!("decal{k}");
         let mut row = BTreeMap::new();
@@ -205,8 +205,8 @@ pub(crate) fn decals_rows(tr: &Tracks, p: &mut Program) {
 
 /// footage behind the 3D (raea-render's plate: a video frame per frame on the camera's far plane, unlit): its source time
 /// keyed, the clip and its lens's distortion the first frame's
-pub(crate) fn plates_rows(tr: &Tracks, p: &mut Program) {
-    for (k, (_, track)) in tr.plates.iter().enumerate() {
+pub fn plates_rows(tracks: &[Track], p: &mut Program) {
+    for (k, (_, track)) in tracks.iter().enumerate() {
         let its = filled(&track);
         let id = format!("plate{k}");
         let mut row = BTreeMap::new();
@@ -223,8 +223,8 @@ pub(crate) fn plates_rows(tr: &Tracks, p: &mut Program) {
 }
 
 /// fog volumes (a <VolumetricFog>'s boxes of air): placement, density and colour keyed, the rest the first frame's
-pub(crate) fn fogs_rows(tr: &Tracks, p: &mut Program) {
-    for (k, (_, track)) in tr.fogs.iter().enumerate() {
+pub fn fogs_rows(tracks: &[Track], p: &mut Program) {
+    for (k, (_, track)) in tracks.iter().enumerate() {
         let its = filled(&track);
         let id = format!("fog{k}");
         let mut row = BTreeMap::new();
@@ -253,8 +253,8 @@ pub(crate) fn fogs_rows(tr: &Tracks, p: &mut Program) {
 }
 
 /// fires (<Fire>: a flame drawn as a volume): its foot, its box's size, its clock, brightness and colour keyed
-pub(crate) fn fires_rows(tr: &Tracks, p: &mut Program) {
-    for (k, (_, track)) in tr.fires.iter().enumerate() {
+pub fn fires_rows(tracks: &[Track], p: &mut Program) {
+    for (k, (_, track)) in tracks.iter().enumerate() {
         let its = filled(&track);
         let id = format!("fire{k}");
         let mut row = BTreeMap::new();

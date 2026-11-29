@@ -6,6 +6,7 @@
 
 [crates]
 raea-core-program = "core"
+raea-core-tables = "core"
 raea-core-scene = "core"
 raea-core-shape = "core"
 raea-core-meshcheck = "core"
@@ -87,6 +88,9 @@ raea-sys-parity = "systems"  # the parity probe, in raea's App and the examples'
 raea-bench-swatch = "systems"  # a Blitz widget fixture (bench/bridge/swatch) the plugin catalog declares: a leaf on vendored crates, so a runtime crate may build it in
 raea-render = "runtime"
 raea-render-raytrace = "runtime"
+raea-render-plugins = "runtime"
+raea-runtime-ecs = "runtime"
+raea-runtime-kinds = "runtime"
 # `raea light check`: raealism's measures (docs/realism.feature LT1)
 raea-light = "runtime"
 # `raea bench denoise`: each denoiser against its converged truth (docs/denoise.feature DN0), on raea light's runner
@@ -148,6 +152,7 @@ raea-sys-environment = "systems"
 raea-sys-look = "systems"
 raea-sys-compose = "systems"
 raea-sys-material = "systems"
+raea-sys-toon = "systems"
 raea-sys-mesh = "systems"
 raea-sys-layers = "systems"
 raea-sys-framepass = "systems"
