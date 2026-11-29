@@ -1,4 +1,4 @@
-"""What's in a frame, for the boxes' text checks (server/frames.ts): where people are (a mask, hands and arms included),
+"""What's in a frame, for raea goal check's frames and place packs (sdk/goal): where people are (a mask, hands and arms included),
 their faces, and the things a person holds or a shot is about (a dog, a phone, a cup), so text isn't laid over them and
 a clear place for it can be found (11-29, Shane on Dutch: "text being weirdly placed over footage where it blocks a
 person or place, dont we have methods of correctly guessing where text needs to go based on the scene?").
@@ -7,7 +7,7 @@ Four small ONNX models from OpenCV's zoo, on the CPU through cv2.dnn, each pinne
   PP-HumanSeg (2023mar, Apache-2.0): people, as a mask, at 192x192
   YOLOX-S (2022nov, Apache-2.0): COCO's 80 things, as boxes, at 640x640
   PP-OCRv3 DB (2023may, Apache-2.0): words in the shot (a sign someone holds, a shop's name), as boxes labelled "text"
-  YuNet (2023mar, MIT): faces, as boxes (the frames check's own)
+  YuNet (2023mar, MIT): faces, as boxes (the frames pack's)
 
 A frame's answer: its size, a grid of how much of each cell is a person (0-9, a cell ~1/27 of the shorter side), the
 faces and the things as [x, y, w, h, label, score] in the frame's pixels."""

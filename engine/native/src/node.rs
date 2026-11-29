@@ -46,6 +46,13 @@ pub fn resolve_file(spec: &str, dir: &Path, esm: bool) -> Result<PathBuf, String
         }
         d = here.parent();
     }
+    // raea's own SDK names (`raea/check`, `raea/goal`, `@raea/task`), as tsc and the bundlers read them: sdk/tsconfig.base.json's
+    // paths, in raea's tree. A project's brief.ts imports these, and `raea goal check` loads it here (MK32)
+    if name == "raea" || name.starts_with("@raea/") {
+        if let Some(f) = raea_io_home::sdk::resolve(&raea_io_home::home().join("sdk"), raw) {
+            return Ok(f);
+        }
+    }
     Err(format!("Cannot find package '{name}' imported from {}", dir.display()))
 }
 
@@ -174,7 +181,7 @@ fn js_string(s: &str) -> String {
 }
 
 /// A file's ES module source: TypeScript transpiled, JSON as its default export, an ES module as it is, a CommonJS
-/// file through node.js's require (its module.exports the default export). JavaScriptCore's embedding API has no hook
+/// file through node.js's require (its module.exports the default export, its names named exports). JavaScriptCore's embedding API has no hook
 /// for import.meta, so two of its fields are written into the text: import.meta.main (Bun's and Node 24's), true in
 /// the entry (`entry`, js::run_node's) and false in what it imports, and import.meta.url, the file's own URL, which
 /// macOS 15's JavaScriptCore left undefined (a newer one gives the module's key): createRequire(import.meta.url) then
@@ -199,7 +206,11 @@ fn load_module(path: &Path) -> Result<String, String> {
     if is_esm(path) {
         return std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()));
     }
-    Ok(format!("export default globalThis.__raea_node_require({})({});\n", js_string(&path.parent().unwrap_or(Path::new("/")).display().to_string()), js_string(&path.display().to_string())))
+    // its module.exports the default export, and each name it sets a named one (cjs.rs), as Node's interop gives them
+    let required = format!("globalThis.__raea_node_require({})({})", js_string(&path.parent().unwrap_or(Path::new("/")).display().to_string()), js_string(&path.display().to_string()));
+    let names = crate::cjs::names(path);
+    let named = if names.is_empty() { String::new() } else { format!("export const {{ {} }} = __cjs ?? {{}};\n", names.join(", ")) };
+    Ok(format!("const __cjs = {required};\nexport default __cjs;\n{named}"))
 }
 
 #[cfg(feature = "modules")]
@@ -425,9 +436,41 @@ fn spawn(cmd: &str, args: Option<&Value>, o: &Value) -> Value {
             let _ = std::thread::spawn(move || stdin.write_all(&input));
         }
     }
-    match child.wait_with_output() {
-        Ok(out) => json!({"status": out.status.code(), "signal": signal(&out.status), "stdout": b64(&out.stdout), "stderr": b64(&out.stderr)}),
-        Err(e) => json!({"error": {"code": "EIO", "message": e.to_string()}, "status": Value::Null}),
+    // node's `timeout` (ms): past it the program is killed, and the answer says ETIMEDOUT with what it had printed
+    let Some(ms) = o.get("timeout").and_then(Value::as_u64).filter(|ms| *ms > 0) else {
+        return match child.wait_with_output() {
+            Ok(out) => json!({"status": out.status.code(), "signal": signal(&out.status), "stdout": b64(&out.stdout), "stderr": b64(&out.stderr)}),
+            Err(e) => json!({"error": {"code": "EIO", "message": e.to_string()}, "status": Value::Null}),
+        };
+    };
+    let read = |p: Option<Box<dyn std::io::Read + Send>>| {
+        std::thread::spawn(move || {
+            let mut buf = Vec::new();
+            if let Some(mut p) = p {
+                let _ = p.read_to_end(&mut buf);
+            }
+            buf
+        })
+    };
+    let out = read(child.stdout.take().map(|p| Box::new(p) as Box<dyn std::io::Read + Send>));
+    let err = read(child.stderr.take().map(|p| Box::new(p) as Box<dyn std::io::Read + Send>));
+    let until = std::time::Instant::now() + std::time::Duration::from_millis(ms);
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(st)) => break Some(st),
+            Ok(None) if std::time::Instant::now() >= until => {
+                let _ = child.kill();
+                let _ = child.wait();
+                break None;
+            }
+            Ok(None) => std::thread::sleep(std::time::Duration::from_millis(20)),
+            Err(_) => break None,
+        }
+    };
+    let (stdout, stderr) = (out.join().unwrap_or_default(), err.join().unwrap_or_default());
+    match status {
+        Some(st) => json!({"status": st.code(), "signal": signal(&st), "stdout": b64(&stdout), "stderr": b64(&stderr)}),
+        None => json!({"error": {"code": "ETIMEDOUT", "message": format!("spawnSync {cmd} ETIMEDOUT")}, "status": Value::Null, "signal": "SIGTERM", "stdout": b64(&stdout), "stderr": b64(&stderr)}),
     }
 }
 

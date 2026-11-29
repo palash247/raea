@@ -209,6 +209,14 @@ pub fn render_bundle(js: &Path, dir: &Path, out: &Path, wanted: Option<Vec<i64>>
         let video = wanted.is_none() && matches!(ext.as_str(), "mp4" | "mov" | "txt");
         return render_bundle_with(js, dir, out, wanted, video, None, true);
     }
+    // a .png with no --frame is frame 0: with 3D, drawn as --frame 0 draws it, the page over its 3D. The frames path
+    // below drew its 3D from rows, where a camera in a page element (an <R3F> in a box) got the whole frame's view,
+    // not its box's (#261)
+    if ext == "png" && wanted.is_none() && how != "files"
+        && let Some(scene) = scene_program_checked(js, dir, 1, Some(&[0]))?
+    {
+        return render_bundle_with(js, dir, out, Some(vec![0]), false, Some(scene), false);
+    }
     if stills && how != "files" {
         let still = if ext == "png" && wanted.is_none() { Some(vec![0]) } else { wanted.clone() };
         let upto = still.as_ref().and_then(|w| w.iter().max()).map_or(0, |f| f + 1);

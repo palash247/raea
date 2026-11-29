@@ -1,4 +1,4 @@
-//! Faces lying in one plane over each other (docs/make.feature MK8, the clip check FLOOR3 ran in Blender): two
+//! Faces lying in one plane over each other (docs/goal.feature MK8, the clip check FLOOR3 ran in Blender): two
 //! triangles facing the same way within about a degree, their planes within 0.2 mm, overlapping by more than a
 //! millimetre. The depth buffer can't order them, so the picture flickers between them as the camera moves
 //! (z-fighting): between two parts (a rug's top in the floor's, two wall slabs overlapping in line) or inside one model

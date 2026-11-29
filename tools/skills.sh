@@ -80,8 +80,10 @@ gen_cli() {
     "or an argument its usage doesn'"'"'t name, so these lists are what it takes.",
     "",
     (.verbs[] |
-      "## raea \(.verb)", "",
-      "Access: \(.access). " + (if .own_parser then "Its arguments go to a parser of its own: `raea \(.verb)` alone lists them." else "Arguments besides flags: \(if .args == null then "any number" else .args end)." end), "",
+      # an asset tool reads as `raea make TOOL` (docs/goal.feature MK45): its usage says so, its verb is the tool
+      .verb as $v | (if ((.usage[0] // "") | startswith("raea make \($v)")) then "make \($v)" else $v end) as $name |
+      "## raea \($name)", "",
+      "Access: \(.access). " + (if .own_parser then "Its arguments go to a parser of its own: `raea \($name)` alone lists them." else "Arguments besides flags: \(if .args == null then "any number" else .args end)." end), "",
       "```", (.usage[]), "```", "",
       (if (.flags | length) > 0 then
         ("Flags: " + ([.flags[] | "`\(.flag)`" + (if .values > 0 then " (\(.values))" else "" end)] | join(", ")) + "."), ""
@@ -278,7 +280,7 @@ help_stale() {
 COVERAGE_SKIP="verb:hook (raea skills install sets it up; an agent never runs it)
 verb:traces (raea's own session logs, for whoever debugs raea)
 verb:voice (raea.app's Ideate runs it and talks to it in lines of JSON; an agent never does)
-verb:bake (until BK5: today only --compare, raea's own measure of its bake against Cycles; BK5 teaches <LightBake> and raea bake light in bevy/lights, docs/bake.feature)
+verb:bake (until BK5: today only --compare, raea's own measure of its bake against Cycles; BK5 teaches <LightBake> and raea make bake light in bevy/lights, docs/bake.feature)
 module:dev_tools (raea's own debugging overlays)
 module:test (raea's test harness, for raea's own tests)
 module:page-layout (installed by the entry: a composition reads its layout through the DOM on its refs, docs/layout-reads.feature)
@@ -385,7 +387,10 @@ check() {
         if (!$ENV{STALE_HELP}) {
           for my $c (@code) {
             while ($c =~ /\braea ([a-z][a-z-]*)((?:\s+[^\s|;#]+)*)/g) {
-              my ($v, $rest) = ($1, $2); next unless $flags{$v};
+              my ($v, $rest) = ($1, $2);
+              # an asset tool under make (docs/goal.feature MK45): the flags of `raea make clothes --plain` are those of clothes
+              if ($v eq "make" && $rest =~ /^\s+([a-z][a-z-]*)(.*)$/s && $flags{$1}) { ($v, $rest) = ($1, $2) }
+              next unless $flags{$v};
               for my $fl ($rest =~ /(?<![\w-])(--[a-z][\w-]*)/g) {
                 bad($f, $n, "raea $v takes no $fl", "raea help --json lists its flags (reference/cli.md)") unless $flags{$v}{$fl};
               }
@@ -394,7 +399,8 @@ check() {
         }
         for my $v ($l =~ /\b(RAEA_[A-Z0-9_]+)/g) { bad($f, $n, "$v is read nowhere", "drop it, or name the variable that replaced it") unless $vars{$v} }
         while ($l =~ /\]\(([^)#\s]+)(?:#[^)]*)?\)/g) {
-          my $t = $1; next if $t =~ m{^(https?:|mailto:|/)};
+          # link targets of raea in the notes of a plan (item:ID, id:ID) and the placeholder `[words](target)` are no files
+          my $t = $1; next if $t =~ m{^(https?:|mailto:|/|item:|id:)} || $t eq "target";
           bad($f, $n, "link to $t goes nowhere", "point it at a file that exists") unless -e "$dir/$t";
         }
       }

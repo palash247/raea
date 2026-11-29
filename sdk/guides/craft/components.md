@@ -11,10 +11,10 @@ docs/components.md in the raea repository.
 1. **List the components before writing any.** From the brief (and its story, and each hero's `NAME.parts.ts`), name
    every thing the piece needs as a component: `Kitchen`, `Kettle`, `Steam`, `BrushedSteel`, `MorningLook`,
    `PriceCard`. One component is one concern: one object, one surface, one effect, one card.
-2. **Look before making.** `raea component list` shows raea's own; a project's `components/` and the workspace's
+2. **Look before making.** `raea make component list` shows raea's own; a project's `components/` and the workspace's
    `shared/components/` hold what this person already has; `raea library search "WORDS"` finds their assets. Interface
    pieces (forms, tables, charts, dashboards) come from shadcn, never rebuilt: see "shadcn" below.
-3. **Add, then adapt.** `raea component add NAME` copies a component into `components/` (`--shared` into the
+3. **Add, then adapt.** `raea make component add NAME` copies a component into `components/` (`--shared` into the
    workspace's `shared/components/`, imported as `@shared/components/NAME`). It's the project's own once copied: change
    it freely. Nothing updates it behind your back.
 4. **Write what's missing as a component, with its fixture.** A component isn't done until it renders alone, in a
@@ -27,7 +27,7 @@ fixed by a note that names a thing. Write components even for a one-off: the nex
 
 ## What a component is
 
-A raea component is a React function component that draws one thing from its props and the frame:
+A raea make component is a React function component that draws one thing from its props and the frame:
 
 - **Frame-pure.** What it draws is a function of `useCurrentFrame()` and its props alone: no `Date`, no random number
   without a seed, no state carried from one frame to the next. A render in chunks, a still with `--at` and a live play
@@ -39,8 +39,8 @@ A raea component is a React function component that draws one thing from its pro
 - **Its own name on what it draws.** raea records which component drew each part, so a check or a note can name it:
   raea/check's `named(world, part, "component:Kettle")` finds every part `<Kettle>` drew, however its meshes are
   named (`craft/checks/no-part.ts`). Give components real nouns; a note says "the kettle", not "Group3".
-- **A one-line header** saying what it is and how to use it. A component meant for `raea component add` starts with
-  `// raea component add NAME: what it is, where it goes.`, the line `raea component list` shows.
+- **A one-line header** saying what it is and how to use it. A component meant for `raea make component add` starts with
+  `// raea make component add NAME: what it is, where it goes.`, the line `raea make component list` shows.
 
 ### The contracts a component keeps
 
@@ -98,9 +98,9 @@ a workshop an asset passes through on its way into `assets/` (or `media/`).
 | a Godot project's level, character or effect | a Godot project | Godot through `raea/godot` (`bevy/godot`) | its `.glb` export as a model, or its frames through `<GodotShot>` |
 | a surface: stone, steel, cloth, wear | its finish | `<StandardMaterial>`, texture sets, `raea/procmat`, decals, wear (`bevy/materials`) | a material component (below) |
 | an effect a material can't make: waves, a dissolve, a hologram | a shader | a `ShaderExtension` in WESL (`bevy/water` is the worked one) | a shader component (below) |
-| a look: grade, fog, bloom, a paint or toon style | the shot | `<Look>`, post components (`bevy/post`) | a look preset the composition places once per shot |
+| a look: how the piece is drawn (painted, drawn, pixel art, a tape) | the piece's brief and references | its own `<FramePass>` and surface shaders, with grade, fog and bloom (`bevy/looks`, `bevy/post`) | a look component the project writes once and every shot places |
 | behaviour in a game: input, a character controller, pathfinding | a Bevy plugin | the plugin catalog and its adapters (`3d/plugins`) | a component that declares the plugin and drives it |
-| an engine feature raea doesn't reach yet | Rust | the rows path (`3d/rows`), as an SDK gap with a roadmap task | a new raea component in `raea/3d`, then wrapped like any other |
+| an engine feature raea doesn't reach yet | Rust | the rows path (`3d/rows`), as an SDK gap with a roadmap task | a new raea make component in `raea/3d`, then wrapped like any other |
 
 ### Build it in Blender, then make it a component?
 
@@ -132,7 +132,7 @@ A finish used more than once is a component that returns a material, so a scene 
 can tune it:
 
 ```tsx
-// raea component add brushed-steel: a brushed stainless finish; put it inside a Mesh3d after its shape.
+// raea make component add brushed-steel: a brushed stainless finish; put it inside a Mesh3d after its shape.
 import { ExtendedMaterial, ProceduralExtension, StandardMaterial } from "raea/pbr";
 
 /** Brushed steel. `grain` is the brushing's coarseness (0 polished, 1 coarse); `tint` a hex colour. */
@@ -212,7 +212,7 @@ can't go: on a screen in a 3D scene, in an app panel, in a rendered video.
 ## Promote what's reused
 
 A component starts in a project's `components/`. When a second project wants it, move it to the workspace's
-`shared/components/` (`raea component add --shared` for raea's own), with its fixture. When a team or the public
+`shared/components/` (`raea make component add --shared` for raea's own), with its fixture. When a team or the public
 should have it, it goes in a registry. Each step keeps the same file: only where it lives changes.
 
 ## Common mistakes

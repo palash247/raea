@@ -70,7 +70,7 @@ pub(crate) fn read_cloud(path: &Path) -> Result<Cloud, String> {
         _ => Err("a .ply (3D gaussian splatting), .splat or .spz file".to_string()),
     }
     .map_err(|e| format!("splat {}: {e}", path.display()))?;
-    // the sidecar's placing (raea splat train writes it): a rotation, a uniform scale and an offset
+    // the sidecar's placing (raea make splat train writes it): a rotation, a uniform scale and an offset
     let side = path.with_file_name(format!("{}.json", path.file_name().and_then(|f| f.to_str()).unwrap_or("")));
     let m = match std::fs::read_to_string(&side) {
         Ok(s) => {

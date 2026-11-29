@@ -13894,8 +13894,6 @@ dependencies = [
  "raea-core-facts",
  "raea-core-review",
  "raea-io-home",
- "raea-runtime-cut-plan",
- "raea-runtime-goal-plan",
  "raea-runtime-lod-plan",
  "resvg 0.48.1",
  "serde_json",
@@ -15311,15 +15309,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "raea-runtime-cut-plan"
-version = "0.1.0"
-dependencies = [
- "raea-core-brief",
- "raea-io-soft",
- "serde_json",
-]
-
-[[package]]
 name = "raea-runtime-dom"
 version = "0.1.0"
 dependencies = [
@@ -15439,14 +15428,6 @@ dependencies = [
  "raea-sys-stage",
  "serde_json",
  "wgpu",
-]
-
-[[package]]
-name = "raea-runtime-goal-plan"
-version = "0.1.0"
-dependencies = [
- "raea-core-brief",
- "serde_json",
 ]
 
 [[package]]

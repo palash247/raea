@@ -1,7 +1,7 @@
 //! `raea scene lint|explain|light|stage|lod`: a composition's frames stepped without drawing and handed to raea-sys-contact
 //! (what each part rests on, and parts that clip), raea-sys-light-meter (the light on a subject) and raea-sys-stage (3D
 //! type that can't be read, parts that snap, a camera that lurches, empty frames: docs/stage-guards.feature). `lod` is
-//! each part's planned detail beside how large the frames show it (docs/make.feature MK23).
+//! each part's planned detail beside how large the frames show it (docs/goal.feature MK23).
 
 use serde_json::json;
 

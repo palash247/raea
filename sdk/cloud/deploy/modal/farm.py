@@ -98,15 +98,15 @@ image = (
     # what this image holds, for the containers: /v1/health says it, and the module agrees with the deploy that built it
     .env({"RAEA_VERSION": RAEA})
     .pip_install("fastapi[standard]==0.121.2")
-    # /v1/faces: OpenCV's YuNet face detector (232 KB, CPU), for the boxes' frames check (server/frames.ts): a box has
-    # no vision backend of its own (raea-perceive isn't in raea's Linux build), so a face cut by a 9:16 crop went unseen
+    # OpenCV's YuNet face detector (232 KB, CPU), for /v1/scene's faces: a box has no vision backend of its own
+    # (raea-perceive isn't in raea's Linux build), so a face cut by a 9:16 crop went unseen
     .pip_install("opencv-python-headless==4.11.0.86", "numpy<2.3")
     .run_commands(
         "set -e; curl -fsSL -o /opt/yunet.onnx https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models/"
         "face_detection_yunet/face_detection_yunet_2023mar.onnx "
         "&& echo '8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4  /opt/yunet.onnx' | sha256sum -c"
     )
-    # /v1/scene (11-29): what's in a frame, for the boxes' text placement (farm_scene.py, server/place.ts): people as a
+    # /v1/scene (11-29): what's in a frame, for raea goal check's frames and place packs (farm_scene.py): people as a
     # mask, COCO's things, words in the shot, beside YuNet's faces. Three more of OpenCV's zoo, Apache-2.0, on the CPU
     .run_commands(
         "set -e; z=https://media.githubusercontent.com/media/opencv/opencv_zoo/main/models; "
@@ -118,7 +118,9 @@ image = (
         "03f550c6b406fda8bf54bd8327815f6c7e2edd98cea02348c93d879254366587 /opt/ppocr_det.onnx | sha256sum -c"
     )
     .add_local_file(os.path.join(CLOUD, "image", "nvidia_icd.json"), "/usr/share/vulkan/icd.d/nvidia_icd.json", copy=True)
-    .env({"WGPU_BACKEND": "vulkan", "NVIDIA_DRIVER_CAPABILITIES": "all", "RAEA_CLIP_CHECK": "0", "RAEA_AUDIO_MUTE": "1",
+    # RAEA_GOAL_RENDER 0: a render here ends without raea goal check's render moment, which the box that sent it runs
+    # on the export it gets back (server/offload.ts), beside the project's brief.ts
+    .env({"WGPU_BACKEND": "vulkan", "NVIDIA_DRIVER_CAPABILITIES": "all", "RAEA_CLIP_CHECK": "0", "RAEA_AUDIO_MUTE": "1", "RAEA_GOAL_RENDER": "0",
           "RAEA_MODELS": "/models/raea", "RAEA_FEED_MODELS": "/models/feed", "RAEA_LIBRARY_MODELS": "/models/library",
           # a render's sound pass, for a sound its project's store doesn't have yet: TokenSynth as
           # deploy/modal/tokensynth.py installs it, its notes on the GPU (CR25); a model the volume doesn't have fails
@@ -471,40 +473,11 @@ def api():
                     found.append([axis, i + 1, round(float(share[i]), 2)])
         return found
 
-    @web.post("/v1/faces")
-    async def faces(req: Request):
-        """the faces in a video's frames, for the boxes' frames check: the body is {"frames": [base64 JPEG, ...]} (at most
-        400, any size), the answer each frame's size and its faces as [x, y, w, h, score] in that frame's pixels"""
-        import base64
-        import cv2
-        import numpy as np
-
-        check(req)
-        body = await req.json()
-        frames = body.get("frames") if isinstance(body, dict) else None
-        if not isinstance(frames, list) or not frames:
-            raise HTTPException(400, 'the body is {"frames": [base64 JPEG, ...]}')
-        if len(frames) > 400:
-            raise HTTPException(413, "at most 400 frames a call")
-        out, det, size = [], None, None
-        for b64 in frames:
-            im = cv2.imdecode(np.frombuffer(base64.b64decode(b64), np.uint8), cv2.IMREAD_COLOR)
-            if im is None:
-                out.append(None)
-                continue
-            h, w = im.shape[:2]
-            if size != (w, h):
-                det, size = cv2.FaceDetectorYN.create("/opt/yunet.onnx", "", (w, h), 0.6, 0.3, 5000), (w, h)
-            _, found = det.detect(im)
-            out.append({"w": w, "h": h, "faces": [[round(float(f[0]), 1), round(float(f[1]), 1), round(float(f[2]), 1), round(float(f[3]), 1), round(float(f[14]), 3)] for f in (found if found is not None else [])],
-                        "seams": seams(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY).astype(np.int16))})
-        return {"model": "yunet-2023mar", "frames": out}
-
     @web.post("/v1/scene")
     async def scene(req: Request):
-        """what's in a video's frames, for the boxes' frames check and `raea frames place` (farm_scene.py): the body is
+        """what's in a video's frames, for raea goal check's frames and place packs and `raea make place` (farm_scene.py): the body is
         {"frames": [base64 JPEG, ...]} (at most 400), the answer each frame's size, its faces and split-screen seams
-        (as /v1/faces gives them, each face [x, y, w, h, "face", score]), a grid of where people are, and its things
+        (each face [x, y, w, h, "face", score]), a grid of where people are, and its things
         (COCO's, and words in the shot as "text") as [x, y, w, h, label, score], in that frame's pixels"""
         import base64
         import cv2
