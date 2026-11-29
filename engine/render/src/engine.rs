@@ -213,6 +213,13 @@ impl Engine {
         Engine::build(prog, inserted, dir, None, true)
     }
 
+    /// The live engine in `slot` (re)opened for `prog`, with its own inserted rows: the one there is let go first, so
+    /// two 3D worlds are never held at once (docs/render-memory.feature RM2).
+    pub fn open_in<'a>(slot: &'a mut Option<Engine>, prog: &Program, dir: &Path) -> Result<&'a mut Engine, String> {
+        *slot = None;
+        Ok(slot.insert(Engine::new_live(prog, &crate::inserted_of(prog), dir)?))
+    }
+
     /// The frame `draw` drew last, if any.
     pub fn drawn(&self) -> Option<i64> { self.drawn }
 
