@@ -4,9 +4,9 @@
 //! (`frames[i].thing: { at, turn }`, what `character.take` answers), in the frame the body is posed in.
 
 use glam::Quat;
-use raea_sys_body::json::{num, quat, vec3};
-use raea_sys_body::rig::{Pose, Skeleton};
-use raea_sys_body::shape::{Solid, Thing};
+use raea_sys_body::json::{quat, solid, vec3};
+use raea_sys_body::rig::{Pose, Posed, Skeleton};
+use raea_sys_body::shape::Thing;
 use serde_json::Value;
 
 use crate::Held;
@@ -18,17 +18,12 @@ pub struct Clip {
     pub held: Option<Held>,
 }
 
-fn solid(v: &Value) -> Result<Solid, String> {
-    if !v["ball"].is_null() {
-        return Ok(Solid::Ball { r: num(&v["ball"], "thing.ball")? });
+
+impl Clip {
+    /// Every frame posed: each joint's place and turn, in the clip's frame.
+    pub fn world(&self) -> Vec<Posed> {
+        self.poses.iter().map(|p| self.skel.fk(p)).collect()
     }
-    if !v["box"].is_null() {
-        return Ok(Solid::Box { half: vec3(&v["box"], "thing.box")? });
-    }
-    let rod = ["capsule", "cylinder"].into_iter().find(|k| !v[*k].is_null()).ok_or("the thing needs a shape: ball, box, capsule or cylinder")?;
-    let a = v[rod].as_array().filter(|a| a.len() == 2).ok_or_else(|| format!("thing.{rod} isn't [half its length, radius]"))?;
-    let (half, r) = (num(&a[0], rod)?, num(&a[1], rod)?);
-    Ok(if rod == "capsule" { Solid::Capsule { half, r } } else { Solid::Cylinder { half, r } })
 }
 
 /// A clip read from its JSON.

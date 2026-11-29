@@ -46,9 +46,7 @@ pub struct Model {
     pub from: String,
 }
 
-fn sigmoid(z: f32) -> f32 {
-    1.0 / (1.0 + (-z).exp())
-}
+use raea_core_ease::sigmoid;
 
 impl Model {
     pub fn prior() -> Model {

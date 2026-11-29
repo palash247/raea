@@ -9,6 +9,7 @@ use bevy::math::{Mat4, Vec3};
 use serde_json::Value;
 
 use raea_core_scene::{Item, label};
+use raea_sys_motionfaults::plant::Rng;
 use raea_sys_notice::{Cam, FAULT, Model, Scene, camera};
 
 /// Props this big across or smaller are moved.
@@ -16,16 +17,6 @@ const PROP: f32 = 1.2;
 /// Pixels a planted fault covers at the least to count as plain to see.
 const PLAIN: f32 = 2.0;
 
-struct Rng(u64);
-
-impl Rng {
-    fn next(&mut self) -> f32 {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 7;
-        self.0 ^= self.0 << 17;
-        (self.0 >> 40) as f32 / (1u64 << 24) as f32
-    }
-}
 
 fn moved(its: &[Item], name: &str, by: Vec3) -> Vec<Item> {
     its.iter().cloned().map(|mut it| {

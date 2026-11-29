@@ -225,16 +225,12 @@ fn moving(now: &[Item], other: &[Item]) -> Vec<bool> {
 /// One frame's parts, each with what it rests on, and the faults: (findings as JSON, the error count).
 /// `now` is the frame's parts, `next` the next frame's (or the one before, at the end) to see what moves.
 pub fn lint(now: &[Item], next: &[Item]) -> (Vec<Value>, usize) {
-    lint_of(now, next, true)
+    lint_with(now, next, true)
 }
 
-/// The lint but for parts passing into each other: for a render's end, whose clipping check has followed those
-/// through every frame already (the pair test is most of the lint's time).
-pub fn lint_but_clips(now: &[Item], next: &[Item]) -> (Vec<Value>, usize) {
-    lint_of(now, next, false)
-}
-
-fn lint_of(now: &[Item], next: &[Item], clips: bool) -> (Vec<Value>, usize) {
+/// The lint, with or without parts passing into each other (`clips`): without, for a render's end, whose clipping
+/// check has followed those through every frame already (the pair test is most of the lint's time).
+pub fn lint_with(now: &[Item], next: &[Item], clips: bool) -> (Vec<Value>, usize) {
     let moving = moving(now, next);
     let (parts, items, mut skipped) = parts_of(now, &moving);
     let (parts, items) = unparked(parts, items, &mut skipped);

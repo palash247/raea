@@ -15,10 +15,6 @@ use raea_sys_notice::{FAULT, Judged, Model, labels};
 /// The most frames whose cameras are asked (evenly over the shot).
 const CAMERAS: usize = 48;
 
-fn all(args: &[String], name: &str) -> Vec<String> {
-    args.windows(2).filter(|w| w[0] == name).map(|w| w[1].clone()).collect()
-}
-
 pub fn cli(args: &[String]) -> Result<String, String> {
     let Some(edit) = args.get(2) else { return Err(crate::USAGE.into()) };
     if edit == "train" {
@@ -39,7 +35,7 @@ pub fn cli(args: &[String]) -> Result<String, String> {
     let (frames, w, h, fps) = got?.ok_or("the composition has no 3D")?;
     // the composition's characters held to what a body does, read from the scene (chars.rs)
     if args.iter().any(|a| a == "--motion") {
-        let all: Vec<(i64, Vec<raea_core_scene::Item>)> = frames.iter().map(|(f, fr)| (*f, items(fr))).collect();
+        let all: Vec<(i64, Vec<raea_core_scene::Item>)> = frames.iter().map(|fr| (fr.0, items(&fr.1))).collect();
         let (text, v, n) = crate::motion::composition(&tsx, &shot, &dir, &all, fps as f32, args)?;
         return finish(if args.iter().any(|a| a == "--json") { serde_json::to_string_pretty(&v).unwrap_or_default() } else { text }, n);
     }
@@ -49,11 +45,14 @@ pub fn cli(args: &[String]) -> Result<String, String> {
     let (found, _) = raea_sys_contact::lint(&now, &next);
     // the cameras: the frame's own and evenly over the rest of the shot
     let step = frames.len().div_ceil(CAMERAS).max(1);
-    let mut views = vec![now.clone()];
-    views.extend(frames.iter().enumerate().filter(|(i, _)| *i != k && i % step == 0).map(|(_, (_, f))| items(f)));
-    // each view's frame number, for the frame a fault shows largest on (--ask)
-    let mut view_frames = vec![frame];
-    view_frames.extend(frames.iter().enumerate().filter(|(i, _)| *i != k && i % step == 0).map(|(_, (f, _))| *f));
+    // and each view's frame number, for the frame a fault shows largest on (--ask)
+    let (mut views, mut view_frames) = (vec![now.clone()], vec![frame]);
+    for (i, (f, fr)) in frames.iter().enumerate() {
+        if i != k && i % step == 0 {
+            views.push(items(fr));
+            view_frames.push(*f);
+        }
+    }
     let model = Model::load();
     let judged = raea_sys_notice::judge(&found, &views, w, h, &model);
     // faults of known size planted and judged: the judge measured, nothing kept (seed.rs)
@@ -71,11 +70,11 @@ pub fn cli(args: &[String]) -> Result<String, String> {
     // what it learns from: this run against the last, and any verdict given now
     let project = labels::project_of(&tsx);
     let keys: Vec<String> = judged.iter().map(|j| j.fault.key.clone()).collect();
-    let parts: Vec<String> = found.iter().flat_map(|v| ["part", "on", "into"].map(|n| v[n].as_str().map(String::from))).flatten().collect();
+    let parts: Vec<String> = found.iter().flat_map(|v| ["part", "on", "into"].into_iter().filter_map(move |n| v[n].as_str())).map(String::from).collect();
     let mut rows = labels::fixed(&labels::last(&project, &shot), &keys, &parts);
     let fixed = rows.len();
     for (name, real) in [("--real", true), ("--fine", false)] {
-        for key in all(args, name) {
+        for key in raea_runtime_bundle::flags(args, name) {
             let j = judged.iter().find(|j| j.fault.key == key).ok_or_else(|| format!("{name} {key}: no finding by that key on this shot (keys are listed with --json, or after each line)"))?;
             rows.push(labels::row(&key, real, "marked", &shot, &j.x, &j.toks));
         }
@@ -141,34 +140,33 @@ fn train(root: Option<&str>) -> Result<String, String> {
     std::fs::write(&p, serde_json::to_string_pretty(&m.to_json()).unwrap_or_default()).map_err(|e| format!("{}: {e}", p.display()))?;
     let real = ex.iter().filter(|e| e.2 >= 0.5).count();
     // held out: each finding (one finding judged on two shots shares its words) fitted without, then asked
-    let mut finds: Vec<&Vec<String>> = ex.iter().map(|e| &e.1).collect();
-    finds.sort();
-    finds.dedup();
-    let mut held = 0;
-    for f in &finds {
-        let rest: Vec<_> = ex.iter().filter(|e| &e.1 != *f).cloned().collect();
-        let m = Model::fit(&rest);
-        held += ex.iter().filter(|e| &e.1 == *f && (m.score(&e.0, &e.1) >= FAULT) == (e.2 >= 0.5)).count();
-    }
+    let (held, finds) = held_out(&ex.iter().map(|e| (e.1.clone(), e.0.clone(), e.1.clone(), e.2)).collect::<Vec<_>>());
     // and a shot at a time (each project's own shot names, so a shot is a project's view): a scene it has never seen
     let by_shot: Vec<_> = files.iter().enumerate().flat_map(|(n, f)| labels::shots(f).into_iter().map(move |(s, x, t, y)| (format!("{n}/{s}"), x, t, y))).collect();
-    let mut names: Vec<&String> = by_shot.iter().map(|e| &e.0).collect();
-    names.sort();
-    names.dedup();
-    let mut unseen = 0;
-    for s in &names {
-        let rest: Vec<_> = by_shot.iter().filter(|e| &e.0 != *s).map(|e| (e.1.clone(), e.2.clone(), e.3)).collect();
-        let m = Model::fit(&rest);
-        unseen += by_shot.iter().filter(|e| &e.0 == *s && (m.score(&e.1, &e.2) >= FAULT) == (e.3 >= 0.5)).count();
-    }
+    let (unseen, names) = held_out(&by_shot);
     Ok(format!(
         "{} verdicts on {} findings from {} projects ({real} real, {} fine): the prior agreed with {before}, the fitted judge with {right}, with {held} each fitted without its own finding (held out), and with {unseen} each fitted without its whole shot ({} shots, a scene it hasn't seen); kept in {}\n{}",
         ex.len(),
-        finds.len(),
+        finds,
         files.len(),
         ex.len() - real,
-        names.len(),
+        names,
         p.display(),
         crate::motion::train()?
     ))
+}
+
+/// Verdicts a judge gets right fitted without their own group (a finding's words, a shot): each group left out in
+/// turn, fitted on the rest, then asked. With how many groups there were.
+fn held_out<K: Ord>(rows: &[(K, Vec<f32>, Vec<String>, f32)]) -> (usize, usize) {
+    let mut groups: Vec<&K> = rows.iter().map(|r| &r.0).collect();
+    groups.sort();
+    groups.dedup();
+    let (mut right, n) = (0, groups.len());
+    for g in groups {
+        let rest: Vec<_> = rows.iter().filter(|r| &r.0 != g).map(|r| (r.1.clone(), r.2.clone(), r.3)).collect();
+        let m = Model::fit(&rest);
+        right += rows.iter().filter(|r| &r.0 == g && (m.score(&r.1, &r.2) >= FAULT) == (r.3 >= 0.5)).count();
+    }
+    (right, n)
 }

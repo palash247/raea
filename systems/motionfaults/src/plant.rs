@@ -55,7 +55,7 @@ pub fn bend(skel: &Skeleton, i: usize, deg: f32) -> Quat {
 /// the frames a foot's ball is lowest and still: a stretch where it stands, (first, last), at least `len` frames
 fn standing(c: &Clip, s: Side, len: usize) -> Option<(usize, usize)> {
     let ball = c.skel.joint(&format!("ball_{}", s.sx()))?;
-    let w = crate::posed(&c.skel, &c.poses);
+    let w = c.world();
     let low = w.iter().map(|w| w.pos[ball].y).fold(f32::MAX, f32::min);
     let ok: Vec<bool> = (0..w.len())
         .map(|f| {

@@ -12,10 +12,13 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
+/// What marks a project's folder.
+const PROJECT_MARKS: [&str; 2] = ["brief.ts", "AGENTS.md"];
+
 /// The project a composition belongs to: the nearest folder up holding brief.ts or AGENTS.md, else its own.
 pub fn project_of(tsx: &Path) -> PathBuf {
     let start = tsx.parent().unwrap_or(Path::new("."));
-    start.ancestors().find(|d| d.join("brief.ts").is_file() || d.join("AGENTS.md").is_file()).unwrap_or(start).to_path_buf()
+    start.ancestors().find(|d| PROJECT_MARKS.iter().any(|m| d.join(m).is_file())).unwrap_or(start).to_path_buf()
 }
 
 fn now() -> u64 {
@@ -24,7 +27,8 @@ fn now() -> u64 {
 
 /// One verdict's row.
 pub fn row(key: &str, label: bool, by: &str, shot: &str, x: &[f32], toks: &[String]) -> Value {
-    json!({"key": key, "label": label as u8, "by": by, "shot": shot, "x": x, "toks": toks, "at": now()})
+    let at = now();
+    json!({"key": key, "label": label as u8, "by": by, "shot": shot, "x": x, "toks": toks, "at": at})
 }
 
 /// Rows appended to the project's labels.
@@ -61,7 +65,7 @@ pub fn keep_last(project: &Path, shot: &str, rows: Vec<Value>) -> Result<(), Str
 
 /// The part a finding's key is about ("floats:mug|table" is the mug's).
 fn part_of(key: &str) -> &str {
-    key.split_once(':').map(|(_, r)| r.split('|').next().unwrap_or("")).unwrap_or("")
+    key.split_once(':').and_then(|(_, r)| r.split('|').next()).unwrap_or("")
 }
 
 /// The last run's findings, seen on this shot, now gone though both their parts are still in the scene and nothing
@@ -74,7 +78,7 @@ pub fn fixed(last: &[Value], now_keys: &[String], parts: &[String]) -> Vec<Value
         .filter(|r| r["key"].as_str().is_some_and(|k| !now_keys.iter().any(|n| n == k)))
         .filter(|r| here(&r["part"]) && here(&r["into"]) && !busy(&r["part"]) && seen(r))
         .map(|r| {
-            let x: Vec<f32> = r["x"].as_array().into_iter().flatten().filter_map(|v| v.as_f64().map(|v| v as f32)).collect();
+            let x: Vec<f32> = serde_json::from_value(r["x"].clone()).unwrap_or_default();
             let toks: Vec<String> = r["toks"].as_array().into_iter().flatten().filter_map(|v| v.as_str().map(String::from)).collect();
             row(r["key"].as_str().unwrap_or(""), true, "fixed", r["shot"].as_str().unwrap_or(""), &x, &toks)
         })
@@ -115,7 +119,7 @@ pub fn shots(file: &Path) -> Vec<(String, Vec<f32>, Vec<String>, f32)> {
     let mut by: std::collections::BTreeMap<String, (Vec<f32>, Vec<String>, f32, bool)> = Default::default();
     for line in std::fs::read_to_string(file).unwrap_or_default().lines() {
         let Ok(r) = serde_json::from_str::<Value>(line) else { continue };
-        let x: Vec<f32> = r["x"].as_array().into_iter().flatten().filter_map(|v| v.as_f64().map(|v| v as f32)).collect();
+        let x: Vec<f32> = serde_json::from_value(r["x"].clone()).unwrap_or_default();
         if x.len() != crate::features::NAMES.len() {
             continue;
         }

@@ -94,8 +94,17 @@ fn median(mut v: Vec<f32>) -> f32 {
     if v.is_empty() {
         return 0.0;
     }
-    v.sort_by(f32::total_cmp);
-    v[v.len() / 2]
+    let mid = v.len() / 2;
+    *v.select_nth_unstable_by(mid, f32::total_cmp).1
+}
+
+/// The least and the most of `v` (f32::MAX and f32::MIN when it's empty).
+pub fn bounds(v: &[f32]) -> (f32, f32) {
+    let (mut lo, mut hi) = (f32::MAX, f32::MIN);
+    for &x in v {
+        (lo, hi) = (lo.min(x), hi.max(x));
+    }
+    (lo, hi)
 }
 
 pub(crate) fn jolts(skel: &Skeleton, poses: &[Pose], fps: f32) -> Vec<Hit> {
@@ -176,10 +185,9 @@ fn sharpest(flex: &[f32], k: f32) -> (f32, usize) {
     let mut best = (0.0f32, 0);
     for t in w..flex.len().saturating_sub(w) {
         let (before, after) = (&flex[t - w..t], &flex[t + 1..=t + w]);
-        let lo = |v: &[f32]| v.iter().copied().fold(f32::MAX, f32::min);
-        let hi = |v: &[f32]| v.iter().copied().fold(f32::MIN, f32::max);
-        let fold = (flex[t] - lo(before)).min(flex[t] - lo(after));
-        let snap = (hi(before) - flex[t]).min(hi(after) - flex[t]);
+        let ((lo_b, hi_b), (lo_a, hi_a)) = (bounds(before), bounds(after));
+        let fold = (flex[t] - lo_b).min(flex[t] - lo_a);
+        let snap = (hi_b - flex[t]).min(hi_a - flex[t]);
         let g = fold.max(snap);
         if g > best.0 {
             best = (g, t);

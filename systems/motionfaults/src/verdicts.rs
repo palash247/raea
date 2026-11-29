@@ -38,7 +38,7 @@ impl Verdicts {
     }
 
     pub fn load(path: &std::path::Path) -> Verdicts {
-        std::fs::read_to_string(path).ok().and_then(|t| serde_json::from_str(&t).ok()).map(|v| Self::of_json(&v)).unwrap_or_default()
+        Self::of_json(&crate::read_json(path).unwrap_or_default())
     }
 
     /// A verdict on a finding at its size.

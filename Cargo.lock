@@ -16506,6 +16506,7 @@ name = "raea-sys-motionfaults"
 version = "0.1.0"
 dependencies = [
  "glam 0.33.12",
+ "raea-core-ease",
  "raea-sys-body",
  "serde_json",
 ]
@@ -16515,6 +16516,7 @@ name = "raea-sys-notice"
 version = "0.1.0"
 dependencies = [
  "bevy",
+ "raea-core-ease",
  "raea-core-scene",
  "raea-io-home",
  "serde_json",
@@ -16740,6 +16742,7 @@ name = "raea-sys-splat"
 version = "0.1.0"
 dependencies = [
  "bevy",
+ "raea-core-ease",
  "raea-core-program",
  "raea-sys-frame",
  "serde_json",

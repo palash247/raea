@@ -32,6 +32,11 @@ pub fn flag(args: &[String], name: &str) -> Option<String> {
     args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned()
 }
 
+/// Every value a flag given more than once takes, in order (`--real a --real b`).
+pub fn flags(args: &[String], name: &str) -> Vec<String> {
+    args.iter().zip(args.iter().skip(1)).filter(|(k, _)| *k == name).map(|(_, v)| v.clone()).collect()
+}
+
 /// The space's brand kit for a composition `w` px wide: the nearest brand/brand.css at or above the edit's folder (up
 /// to four levels), its @import lines dropped (fonts load by name), then `:root { --brand-scale: 2.5 * w / 1080 }`.
 pub fn brand_css(dir: &Path, w: u32) -> Option<String> {

@@ -61,7 +61,7 @@ pub fn run(tsx: &Path, shot: &str, judged: &[Judged], frames: &[i64], w: u32, h:
     let (mut out, mut rows) = (Vec::new(), Vec::new());
     for j in judged.iter().filter(|j| j.p >= FAULT && j.seen.best.is_some() && !j.seen.marks.is_empty()).take(n) {
         let frame = frames[j.seen.best.unwrap()];
-        let name: String = format!("{shot}-{}", j.fault.key).chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect();
+        let name = format!("{shot}-{}", j.fault.key).replace(|c: char| !(c.is_ascii_alphanumeric() || c == '-'), "_");
         let (png, mp4) = (dir.join(format!("{name}.png")), dir.join(format!("{name}.mp4")));
         // the frame as the render draws it, its own end checks left out (they'd judge the scene again)
         let drawn = Command::new(&me)

@@ -7,6 +7,7 @@ publish = false
 description = "Whether a viewer would notice a 3D scene's fault: where each camera of a shot sees it, how large it shows, and a small model that learns from what people mark real or fine (raea scene faults)"
 
 [dependencies]
+raea-core-ease = { path = "../../core/ease" }
 raea-core-scene = { path = "../../core/scene" }
 # the models folder a trained judge is kept in
 raea-io-home = { path = "../../io/home" }

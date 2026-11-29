@@ -14,7 +14,7 @@
 //! much is set below from anatomy and measured gait, written down so a learned critic (NT11) can replace it.
 
 use glam::Vec3;
-use raea_sys_body::rig::{Pose, Posed, Skeleton};
+use raea_sys_body::rig::{Posed, Skeleton};
 use raea_sys_body::shape::Thing;
 use serde_json::{Value, json};
 
@@ -32,6 +32,7 @@ pub mod plant;
 pub mod verdicts;
 
 pub use clip::{Clip, clip_of};
+pub use legs::bounds;
 
 /// A fault over a stretch of frames.
 #[derive(Clone, Debug)]
@@ -55,7 +56,7 @@ impl Fault {
 }
 
 /// One frame's reading of one joint: over the line by `value` on frame `f`.
-pub(crate) struct Hit {
+pub struct Hit {
     pub check: &'static str,
     pub joint: String,
     pub f: usize,
@@ -68,7 +69,7 @@ pub(crate) struct Hit {
 const GAP: usize = 2;
 
 /// Hits joined into stretches: one per check and joint while the frames run on (GAP frames apart at most).
-pub(crate) fn stretches(mut hits: Vec<Hit>) -> Vec<Fault> {
+pub fn stretches(mut hits: Vec<Hit>) -> Vec<Fault> {
     hits.sort_by(|a, b| (a.check, &a.joint, a.f).cmp(&(b.check, &b.joint, b.f)));
     let mut out: Vec<Fault> = Vec::new();
     for h in hits {
@@ -88,14 +89,15 @@ pub(crate) fn stretches(mut hits: Vec<Hit>) -> Vec<Fault> {
     out
 }
 
-/// Every frame posed: each joint's place and turn, in the clip's frame.
-pub(crate) fn posed(skel: &Skeleton, poses: &[Pose]) -> Vec<Posed> {
-    poses.iter().map(|p| skel.fk(p)).collect()
+/// A JSON file read, or none when it's missing or isn't JSON (a judge's weights, the verdicts so far).
+pub(crate) fn read_json(path: &std::path::Path) -> Option<serde_json::Value> {
+    let text = std::fs::read_to_string(path).ok()?;
+    serde_json::from_str(&text).ok()
 }
 
 /// The faults of a clip, worst first within each check, the checks in the order a viewer notices them.
 pub fn check(c: &Clip) -> Vec<Fault> {
-    let world = posed(&c.skel, &c.poses);
+    let world = c.world();
     let mut hits = Vec::new();
     hits.extend(legs::limits(&c.skel, &c.poses));
     hits.extend(fingers::check(&c.skel, &c.poses));

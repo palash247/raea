@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use bevy::math::{Quat, Vec3};
 use raea_core_scene::Item;
 use raea_sys_body::rig::{FINGERS, Pose, Side, Skeleton};
-use raea_sys_motionfaults::{Clip, Fault, grip};
+use raea_sys_motionfaults::{Clip, Fault, Hit, grip, stretches};
 use serde_json::Value;
 
 /// A distal bone is tested this far toward its tip (its tip is the skin's end, which rests on what it touches).
@@ -86,7 +86,7 @@ fn clip_of(skel: &Skeleton, who: &str, frames: &[Vec<Item>], fps: f32) -> (Clip,
 /// The hands against the scene's other parts, frame by frame: finger bones through a surface (`through`), and tips
 /// left off what the hand holds (`grip`), as faults over the stretches they last.
 fn hands(skel: &Skeleton, who: &str, frames: &[Vec<Item>], places: &[Vec<Option<(Vec3, Quat)>>], numbers: &[i64]) -> Vec<Fault> {
-    let mut hits: Vec<(&'static str, String, usize, f32)> = Vec::new();
+    let mut hits: Vec<Hit> = Vec::new();
     let bones: Vec<usize> = Side::BOTH.iter().flat_map(|&s| FINGERS.iter().filter_map(move |f| skel.finger(f, s))).flatten().collect();
     let tips: Vec<Vec<usize>> = Side::BOTH.iter().map(|&s| FINGERS.iter().filter_map(|f| skel.finger(f, s).map(|b| b[2])).collect()).collect();
     for (k, its) in frames.iter().enumerate() {
@@ -105,32 +105,18 @@ fn hands(skel: &Skeleton, who: &str, frames: &[Vec<Item>], places: &[Vec<Option<
             if let Some((a, b)) = bone(i, ALONG)
                 && scene.blocked(a, b, 0.0)
             {
-                hits.push(("through", skel.joints[i].name.clone(), k, 0.0));
+                hits.push(Hit { check: "through", joint: skel.joints[i].name.clone(), f: k, value: 0.0, unit: "m", what: String::new() });
             }
         }
         for side in &tips {
             let off: Vec<(usize, f32)> = side.iter().filter_map(|&i| bone(i, 1.0).map(|(_, tip)| (i, scene.reach(tip, grip::LOOK)))).collect();
             for o in grip::open(&off.iter().map(|o| o.1).collect::<Vec<_>>()) {
-                hits.push(("grip", skel.joints[off[o].0].name.clone(), k, off[o].1));
+                hits.push(Hit { check: "grip", joint: skel.joints[off[o].0].name.clone(), f: k, value: off[o].1, unit: "m", what: String::new() });
             }
         }
     }
-    hits.sort_by(|a, b| (a.0, &a.1, a.2).cmp(&(b.0, &b.1, b.2)));
-    let mut out: Vec<Fault> = Vec::new();
-    for (check, joint, k, d) in hits {
-        if let Some(l) = out.last_mut()
-            && l.check == check
-            && l.joint == joint
-            && k <= l.to + 2
-        {
-            l.to = k;
-            if d > l.value {
-                (l.value, l.peak) = (d, k);
-            }
-            continue;
-        }
-        out.push(Fault { check, joint, from: k, to: k, peak: k, value: d, unit: "m", says: String::new() });
-    }
+    // one fault per check and joint while the frames run on, as a clip's are (motionfaults' stretches)
+    let mut out = stretches(hits);
     for f in &mut out {
         (f.from, f.to, f.peak) = (numbers[f.from] as usize, numbers[f.to] as usize, numbers[f.peak] as usize);
         f.says = match f.check {

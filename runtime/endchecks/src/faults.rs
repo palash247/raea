@@ -44,7 +44,7 @@ impl Faults {
         let Some((frame, first)) = self.first else { return Vec::new() };
         let t = std::time::Instant::now();
         let next = self.second.as_deref().unwrap_or(&first);
-        let (found, _) = raea_sys_contact::lint_but_clips(&first, next);
+        let (found, _) = raea_sys_contact::lint_with(&first, next, false);
         let linted = t.elapsed();
         let step = self.cams.len().div_ceil(CAMERAS).max(1);
         let mut views = vec![first.clone()];

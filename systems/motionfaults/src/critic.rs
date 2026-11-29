@@ -91,9 +91,7 @@ pub struct Critic {
     pub labels: usize,
 }
 
-fn sigmoid(z: f32) -> f32 {
-    1.0 / (1.0 + (-z).exp())
-}
+use raea_core_ease::sigmoid;
 
 impl Critic {
     pub fn prior() -> Critic {
@@ -175,7 +173,7 @@ impl Critic {
     }
 
     pub fn load(path: &std::path::Path) -> Critic {
-        std::fs::read_to_string(path).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).map(|v| Critic::of_json(&v)).unwrap_or_else(Critic::prior)
+        crate::read_json(path).map_or_else(Critic::prior, |v| Critic::of_json(&v))
     }
 }
 
@@ -183,7 +181,7 @@ impl Critic {
 pub fn examples(rows: &str) -> Vec<(Vec<f32>, Vec<String>, f32)> {
     let mut by: BTreeMap<String, (Vec<f32>, Vec<String>, f32)> = BTreeMap::new();
     for v in rows.lines().filter_map(|l| serde_json::from_str::<Value>(l).ok()) {
-        let x: Vec<f32> = v["x"].as_array().into_iter().flatten().filter_map(|x| x.as_f64().map(|x| x as f32)).collect();
+        let x: Vec<f32> = serde_json::from_value(v["x"].clone()).unwrap_or_default();
         let toks: Vec<String> = v["toks"].as_array().into_iter().flatten().filter_map(|t| t.as_str().map(String::from)).collect();
         if x.len() != N {
             continue;

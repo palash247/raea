@@ -87,7 +87,7 @@ pub fn fault(v: &Value) -> Option<Fault> {
             let a = v["area"].as_f64().unwrap_or(0.0) as f32;
             size = a.sqrt();
             for s in v["spots"].as_array().into_iter().flatten() {
-                let r: Vec<f32> = s.as_array().into_iter().flatten().filter_map(|x| x.as_f64().map(|x| x as f32)).collect();
+                let r: Vec<f32> = serde_json::from_value(s.clone()).unwrap_or_default();
                 if r.len() == 7 {
                     spots.push(Spot { at: Vec3::new(r[0], r[1], r[2]), facing: Some(Vec3::new(r[3], r[4], r[5])), size: r[6] });
                 }

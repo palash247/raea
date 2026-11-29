@@ -53,9 +53,7 @@ pub(crate) struct Raw {
 
 pub(crate) const SH_C0: f32 = 0.282_094_8;
 
-pub(crate) fn sigmoid(x: f32) -> f32 {
-    1.0 / (1.0 + (-x).exp())
-}
+pub(crate) use raea_core_ease::sigmoid;
 
 pub(crate) fn read_cloud(path: &Path) -> Result<Cloud, String> {
     let bytes = std::fs::read(path).map_err(|e| format!("splat {}: {e}", path.display()))?;

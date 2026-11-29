@@ -46,7 +46,10 @@ pub fn cli(args: &[String]) -> Result<String, String> {
                     return Err(format!("{file}: no finding has the key {k} (each line ends with its key)"));
                 }
                 let (from, upto) = sizes(args, real);
-                for f in hit.into_iter().filter(|f| f.value >= from && f.value <= upto) {
+                for f in hit {
+                    if f.value < from || f.value > upto {
+                        continue;
+                    }
                     verdicts.give(f, real);
                     examples.push(critic::row(f, real, by(args)));
                     given += 1;
@@ -54,7 +57,7 @@ pub fn cli(args: &[String]) -> Result<String, String> {
             }
         }
         let before = found.len();
-        found.retain(|f| verdicts.real_at(f) || (verdicts.stands(f) && judge.score(f) >= critic::SAY));
+        found.retain(|f| stands(f, &verdicts, &judge));
         held += before - found.len();
         faults += found.len();
         let name = std::path::Path::new(file).file_stem().map_or(file.to_string(), |s| s.to_string_lossy().into());
@@ -121,8 +124,7 @@ fn seed(files: &[String], n: usize) -> Result<String, String> {
     }
     let mut out = format!("planted in {} clips:\n", files.len());
     for (kind, (planted, caught, got, missed)) in &tally {
-        let lo = |v: &[f32]| v.iter().copied().fold(f32::MAX, f32::min);
-        out += &format!("  {kind:<8} {caught}/{planted} caught{}{}\n", if got.is_empty() { String::new() } else { format!(", smallest caught {:.3}", lo(got)) }, if missed.is_empty() { String::new() } else { format!(", smallest missed {:.3}", lo(missed)) });
+        out += &format!("  {kind:<8} {caught}/{planted} caught{}{}\n", if got.is_empty() { String::new() } else { format!(", smallest caught {:.3}", raea_sys_motionfaults::bounds(got).0) }, if missed.is_empty() { String::new() } else { format!(", smallest missed {:.3}", raea_sys_motionfaults::bounds(missed).0) });
     }
     Ok(out + text.as_str())
 }
@@ -167,7 +169,12 @@ pub fn composition(tsx: &std::path::Path, shot: &str, dir: &std::path::Path, fra
             }
         }
         keep.insert(c.who.clone(), json!({"frames": c.frames, "faults": c.faults.iter().map(record).collect::<Vec<_>>()}));
-        let stand: Vec<&raea_sys_motionfaults::Fault> = c.faults.iter().filter(|f| verdicts.real_at(f) || (verdicts.stands(f) && judge.score(f) >= critic::SAY)).collect();
+        let mut stand: Vec<&raea_sys_motionfaults::Fault> = Vec::new();
+        for f in &c.faults {
+            if stands(f, &verdicts, &judge) {
+                stand.push(f);
+            }
+        }
         held += c.faults.len() - stand.len();
         total += stand.len();
         for f in &stand {
@@ -192,6 +199,11 @@ pub fn composition(tsx: &std::path::Path, shot: &str, dir: &std::path::Path, fra
 /// `--fine-upto N` / `--fine-from N` (`--real-upto`, `--real-from`): that call's verdicts only on findings of the key
 /// within those sizes, in the finding's own units (degrees past the range for a finger or a limit): a pinky's small
 /// bends fine, its big one real.
+/// A fault that stands: marked real, or not marked fine and scored a fault by the judge.
+fn stands(f: &raea_sys_motionfaults::Fault, verdicts: &raea_sys_motionfaults::verdicts::Verdicts, judge: &critic::Critic) -> bool {
+    verdicts.real_at(f) || (verdicts.stands(f) && judge.score(f) >= critic::SAY)
+}
+
 fn sizes(args: &[String], real: bool) -> (f32, f32) {
     let (a, b) = if real { ("--real-from", "--real-upto") } else { ("--fine-from", "--fine-upto") };
     let get = |flag: &str, or: f32| args.windows(2).find(|w| w[0] == flag).and_then(|w| w[1].parse().ok()).unwrap_or(or);
