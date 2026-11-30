@@ -27,7 +27,7 @@ fixed by a note that names a thing. Write components even for a one-off: the nex
 
 ## What a component is
 
-A raea make component is a React function component that draws one thing from its props and the frame:
+A component is a React function component that draws one thing from its props and the frame:
 
 - **Frame-pure.** What it draws is a function of `useCurrentFrame()` and its props alone: no `Date`, no random number
   without a seed, no state carried from one frame to the next. A render in chunks, a still with `--at` and a live play
@@ -98,9 +98,9 @@ a workshop an asset passes through on its way into `assets/` (or `media/`).
 | a Godot project's level, character or effect | a Godot project | Godot through `raea/godot` (`bevy/godot`) | its `.glb` export as a model, or its frames through `<GodotShot>` |
 | a surface: stone, steel, cloth, wear | its finish | `<StandardMaterial>`, texture sets, `raea/procmat`, decals, wear (`bevy/materials`) | a material component (below) |
 | an effect a material can't make: waves, a dissolve, a hologram | a shader | a `ShaderExtension` in WESL (`bevy/water` is the worked one) | a shader component (below) |
-| a look: how the piece is drawn (painted, drawn, pixel art, a tape) | the piece's brief and references | its own `<FramePass>` and surface shaders, with grade, fog and bloom (`bevy/looks`, `bevy/post`) | a look component the project writes once and every shot places |
+| a look: grade, fog, bloom, a paint or toon style | the shot | `<Look>`, post components (`bevy/post`) | a look preset the composition places once per shot |
 | behaviour in a game: input, a character controller, pathfinding | a Bevy plugin | the plugin catalog and its adapters (`3d/plugins`) | a component that declares the plugin and drives it |
-| an engine feature raea doesn't reach yet | Rust | the rows path (`3d/rows`), as an SDK gap with a roadmap task | a new raea make component in `raea/3d`, then wrapped like any other |
+| an engine feature raea doesn't reach yet | Rust | the rows path (`3d/rows`), as an SDK gap with a roadmap task | a new component in `raea/3d`, then wrapped like any other |
 
 ### Build it in Blender, then make it a component?
 

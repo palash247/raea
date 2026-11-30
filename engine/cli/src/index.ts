@@ -235,7 +235,7 @@ export function raeaHandler(host?: Host, engine?: Engine) {
         case "add": {
           const r = await native();
           const part = clean(args.slice(1)).find((n) => REGISTRY[n] || single(n));
-          return r.exitCode && part ? { ...r, stderr: r.stderr + `(a raea make component? raea make component add ${part})\n` } : r;
+          return r.exitCode && part ? { ...r, stderr: r.stderr + `(a raea component? raea make component add ${part})\n` } : r;
         }
         case "cut": {
           const spans: number[][] = [];
