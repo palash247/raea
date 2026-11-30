@@ -6,6 +6,7 @@
 
 [crates]
 raea-core-program = "core"
+raea-core-tables = "core"
 raea-core-scene = "core"
 raea-core-shape = "core"
 raea-core-meshcheck = "core"
@@ -87,6 +88,9 @@ raea-sys-parity = "systems"  # the parity probe, in raea's App and the examples'
 raea-bench-swatch = "systems"  # a Blitz widget fixture (bench/bridge/swatch) the plugin catalog declares: a leaf on vendored crates, so a runtime crate may build it in
 raea-render = "runtime"
 raea-render-raytrace = "runtime"
+raea-render-plugins = "runtime"
+raea-runtime-ecs = "runtime"
+raea-runtime-kinds = "runtime"
 # `raea light check`: raealism's measures (docs/realism.feature LT1)
 raea-light = "runtime"
 # `raea bench denoise`: each denoiser against its converged truth (docs/denoise.feature DN0), on raea light's runner
@@ -104,6 +108,8 @@ raea-runtime-jsengine = "runtime"
 raea-sys-a11y = "systems"
 raea-sys-bake = "systems"
 raea-sys-contact = "systems"
+raea-sys-notice = "systems"  # raea scene faults: whether a viewer would notice a lint finding
+raea-sys-motionfaults = "systems"  # raea scene faults --clip: faults that only show in motion
 raea-sys-light-meter = "systems"
 raea-sys-stage = "systems"  # SG10-SG14: 3D type that reads, parts that don't snap, a camera that settles, a composed frame
 raea-sys-measure = "systems"
@@ -130,6 +136,7 @@ raea-sys-grab = "systems"
 raea-sys-splat = "systems"
 raea-sys-sprite = "systems"
 raea-sys-rt = "systems"
+raea-sys-memtally = "systems"  # RM0: what each App holds in meshes and images, CPU and GPU, at each mark (docs/render-memory.feature)
 raea-sys-gi = "systems"
 raea-sys-engine-shaders = "systems"
 raea-sys-lod = "systems"
@@ -147,6 +154,7 @@ raea-sys-environment = "systems"
 raea-sys-look = "systems"
 raea-sys-compose = "systems"
 raea-sys-material = "systems"
+raea-sys-toon = "systems"
 raea-sys-mesh = "systems"
 raea-sys-layers = "systems"
 raea-sys-framepass = "systems"

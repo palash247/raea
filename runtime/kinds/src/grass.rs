@@ -4,7 +4,7 @@
 
 use super::*;
 
-pub(super) fn rows(tracks: &[Track], p: &mut Program) {
+pub fn rows(tracks: &[Track], p: &mut Program) {
     for (k, (_, track)) in tracks.iter().enumerate() {
         let its = filled(track);
         let first = &its[0].props;
