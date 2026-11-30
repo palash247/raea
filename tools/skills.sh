@@ -281,7 +281,7 @@ help_stale() {
 COVERAGE_SKIP="verb:hook (raea skills install sets it up; an agent never runs it)
 verb:traces (raea's own session logs, for whoever debugs raea)
 verb:voice (raea.app's Ideate runs it and talks to it in lines of JSON; an agent never does)
-verb:bake (until BK5: today only --compare, raea's own measure of its bake against Cycles; BK5 teaches <LightBake> and raea make bake light in bevy/lights, docs/bake.feature)
+verb:make bake (until BK5: today only --compare, raea's own measure of its bake against Cycles; BK5 teaches <LightBake> and raea make bake light in bevy/lights, docs/bake.feature)
 module:dev_tools (raea's own debugging overlays)
 module:test (raea's test harness, for raea's own tests)
 module:page-layout (installed by the entry: a composition reads its layout through the DOM on its refs, docs/layout-reads.feature)
@@ -297,7 +297,9 @@ coverage() {
     else printf '%s\t%s\tuntaught\n' "$1" "$2"; fi
   }
   if [ "${stale_help:-0}" != 1 ]; then
-    for v in $("$R" help --json | jq -r '.verbs[].verb' | sort -u); do row verb "$v" "raea $v([^a-z_-]|\$)"; done
+    # an asset tool is taught as `raea make TOOL`, as gen_cli names it
+    "$R" help --json | jq -r '.verbs[] | .verb as $v | if ((.usage[0] // "") | startswith("raea make \($v)")) then "make \($v)" else $v end' | sort -u |
+      while IFS= read -r v; do row verb "$v" "raea $v([^a-z_-]|\$)"; done
   fi
   for f in sdk/raea/src/*.ts sdk/raea/src/*.tsx; do
     m=${f##*/}; m=${m%.tsx}; m=${m%.ts}
