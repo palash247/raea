@@ -54,7 +54,7 @@ pub fn of_brief(v: &Value) -> HashMap<String, u8> {
         Value::Array(gs) => gs.iter().collect(),
         g => vec![g],
     };
-    let objects = goals.into_iter().flat_map(|g| g["objects"].as_array().into_iter().flatten());
+    let objects = goals.into_iter().filter_map(|g| g["objects"].as_array()).flatten();
     objects.filter_map(|o| Some((o["id"].as_str()?.to_string(), o["lod"].as_u64()?.min(crate::COARSEST as u64) as u8))).collect()
 }
 

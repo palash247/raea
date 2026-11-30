@@ -136,47 +136,8 @@ pub fn usage_of(help: &str, verb: &str) -> Option<Usage> {
     Some(u)
 }
 
-/// The asset tools under `raea make` (docs/goal.feature GL0): each runs as its own verb inside raea, so `raea make
-/// clothes ...` is dispatched as `clothes ...` once regroup() has read it, and the help's `raea make clothes` lines are
-/// clothes's usage. The rest of `raea make` (blockout, refs, gen, pick, prep, kit, framing, lenschart, place) is the
-/// make verb's own.
-pub const MAKE_TOOLS: &[&str] = &["clothes", "motion", "solid", "wear", "splat", "physics", "bake", "sao", "tokensynth", "sounds", "component"];
-
-/// What the person typed, as raea dispatches it: `make TOOL ...` as `TOOL ...`. A verb that moved is refused with where
-/// it went, never run under its old name.
-pub fn regroup(args: Vec<String>) -> Result<Vec<String>, String> {
-    let a0 = args.first().map(String::as_str);
-    let a1 = args.get(1).map(String::as_str);
-    match (a0, a1) {
-        (Some("make"), Some(t)) if MAKE_TOOLS.contains(&t) => Ok(args[1..].to_vec()),
-        (Some(t), _) if MAKE_TOOLS.contains(&t) => Err(format!("raea {t} is now raea make {t}: the asset tools are under make, the loop under goal (raea help)")),
-        (Some("part"), _) => Err("raea part is gone: raea make component add NAME".into()),
-        (Some("next"), _) => Err(concat!("raea ", "next is now raea goal next").into()),
-        (Some("make"), Some(v @ ("check" | "seen" | "look" | "judge" | "gates"))) => Err(format!("raea make {v} is now raea goal {}: make is the asset tools, goal the loop that checks them", if v == "look" { "seen" } else { v })),
-        (Some("make"), Some("plan")) => Err(concat!("raea make ", "plan is now raea make blockout; a project's tasks are raea goal tasks").into()),
-        _ => Ok(args),
-    }
-}
-
-/// The help as the person reads it: each asset tool's lines as `raea make TOOL` (their crates keep their own words).
-pub fn under_make(help: &str) -> String {
-    let mut out = help.to_string();
-    for t in MAKE_TOOLS {
-        for end in [' ', '\n', ']', ')'] {
-            out = out.replace(&format!("raea {t}{end}"), &format!("raea make {t}{end}"));
-        }
-    }
-    out.replace("raea make make ", "raea make ")
-}
-
-/// The verb a usage line's `raea WORD NEXT` names: an asset tool's own under make, else WORD.
-fn verb_at<'a>(toks: &[&'a str], i: usize) -> (&'a str, usize) {
-    match (toks.get(i + 1), toks.get(i + 2)) {
-        (Some(&"make"), Some(t)) if MAKE_TOOLS.contains(t) => (t, 3),
-        (Some(w), _) => (w, 2),
-        _ => ("", 1),
-    }
-}
+pub use raea_cli_goal::{regroup, under_make};
+use raea_cli_goal::verb_at;
 
 /// Why `args` isn't something its verb takes, by its usage in the help: a flag it doesn't name, or an argument past
 /// the ones it takes. None when it is, or when the help doesn't give the verb's usage.

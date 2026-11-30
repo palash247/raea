@@ -209,7 +209,11 @@ fn load_module(path: &Path) -> Result<String, String> {
     // its module.exports the default export, and each name it sets a named one (cjs.rs), as Node's interop gives them
     let required = format!("globalThis.__raea_node_require({})({})", js_string(&path.parent().unwrap_or(Path::new("/")).display().to_string()), js_string(&path.display().to_string()));
     let names = crate::cjs::names(path);
-    let named = if names.is_empty() { String::new() } else { format!("export const {{ {} }} = __cjs ?? {{}};\n", names.join(", ")) };
+    // each bound to a name of the wrapper's own and exported as its own: `export { __cjs_0 as delete }` is valid where
+    // `export const { delete }` isn't, so a reserved word needs no list
+    let bound: Vec<String> = names.iter().enumerate().map(|(i, n)| format!("{n}: __cjs_{i}")).collect();
+    let exported: Vec<String> = names.iter().enumerate().map(|(i, n)| format!("__cjs_{i} as {n}")).collect();
+    let named = if names.is_empty() { String::new() } else { format!("const {{ {} }} = __cjs ?? {{}};\nexport {{ {} }};\n", bound.join(", "), exported.join(", ")) };
     Ok(format!("const __cjs = {required};\nexport default __cjs;\n{named}"))
 }
 
@@ -443,31 +447,7 @@ fn spawn(cmd: &str, args: Option<&Value>, o: &Value) -> Value {
             Err(e) => json!({"error": {"code": "EIO", "message": e.to_string()}, "status": Value::Null}),
         };
     };
-    let read = |p: Option<Box<dyn std::io::Read + Send>>| {
-        std::thread::spawn(move || {
-            let mut buf = Vec::new();
-            if let Some(mut p) = p {
-                let _ = p.read_to_end(&mut buf);
-            }
-            buf
-        })
-    };
-    let out = read(child.stdout.take().map(|p| Box::new(p) as Box<dyn std::io::Read + Send>));
-    let err = read(child.stderr.take().map(|p| Box::new(p) as Box<dyn std::io::Read + Send>));
-    let until = std::time::Instant::now() + std::time::Duration::from_millis(ms);
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(st)) => break Some(st),
-            Ok(None) if std::time::Instant::now() >= until => {
-                let _ = child.kill();
-                let _ = child.wait();
-                break None;
-            }
-            Ok(None) => std::thread::sleep(std::time::Duration::from_millis(20)),
-            Err(_) => break None,
-        }
-    };
-    let (stdout, stderr) = (out.join().unwrap_or_default(), err.join().unwrap_or_default());
+    let (status, stdout, stderr) = crate::deadline::wait(&mut child, std::time::Duration::from_millis(ms));
     match status {
         Some(st) => json!({"status": st.code(), "signal": signal(&st), "stdout": b64(&stdout), "stderr": b64(&stderr)}),
         None => json!({"error": {"code": "ETIMEDOUT", "message": format!("spawnSync {cmd} ETIMEDOUT")}, "status": Value::Null, "signal": "SIGTERM", "stdout": b64(&stdout), "stderr": b64(&stderr)}),

@@ -44,6 +44,8 @@ pub mod node;
 /// a CommonJS file's export names, for node.rs's wrapper
 #[cfg(feature = "modules")]
 mod cjs;
+#[cfg(feature = "modules")]
+mod deadline;
 
 pub use raea_core_calls::{Call, Handler, R, dec64, enc64, register, s};
 

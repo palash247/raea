@@ -81,6 +81,9 @@ raea-app-ask = { path = "../../apps/ask" }
 # raea make bake light (docs/bake.feature)
 raea-app-lightbake = { path = "../../apps/lightbake" }
 raea-app-make = { path = "../../apps/make" }
+# raea goal's verbs (goal/), and what a refused render changed (refused/): crates of their own (the size limit)
+raea-cli-goal = { path = "goal" }
+raea-cli-refused = { path = "refused" }
 raea-app-media = { path = "../../apps/media" }
 # `raea app run|check|bundle` and `raea rune` on either target (docs/targets.feature T0b)
 raea-app-targets = { path = "../../apps/targets" }

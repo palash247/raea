@@ -13,7 +13,7 @@ use raea_light as light;
 
 mod cli;
 mod guide;
-mod refused;
+use raea_cli_refused as refused;
 mod skill;
 mod spec;
 mod tests;

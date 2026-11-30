@@ -64,7 +64,10 @@ pub fn read_goals(brief: &Path) -> Result<Vec<Goal>, String> {
     let b = v.get("brief").cloned().unwrap_or(v);
     match b.get("goal") {
         None | Some(Value::Null) => Ok(vec![]),
-        Some(g) => serde_json::from_value::<raea_core_brief::goal::Goals>(g.clone()).map(|gs| gs.all().into_iter().cloned().collect()).map_err(|e| format!("{}: goal: {e}", brief.display())),
+        Some(g) => {
+            let gs: raea_core_brief::goal::Goals = serde_json::from_value(g.clone()).map_err(|e| format!("{}: goal: {e}", brief.display()))?;
+            Ok(gs.all().into_iter().cloned().collect())
+        }
     }
 }
 

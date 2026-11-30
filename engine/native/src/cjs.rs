@@ -8,7 +8,8 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-/// The export names of the CommonJS file at `path`, valid as a binding and never `default`
+/// The export names of the CommonJS file at `path`: identifiers (reserved words too: node.rs exports each by alias),
+/// never `default` (the module's default export is module.exports itself) or `__esModule`
 pub fn names(path: &Path) -> Vec<String> {
     let mut out = BTreeSet::new();
     walk(path, 0, &mut out);
@@ -32,11 +33,11 @@ fn walk(path: &Path, depth: usize, out: &mut BTreeSet<String>) {
 fn assigned(text: &str) -> Vec<String> {
     let mut names = Vec::new();
     for (i, _) in text.match_indices("exports.") {
-        if text[..i].chars().next_back().is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '$') && !text[..i].ends_with("module.") {
+        if text[..i].chars().next_back().is_some_and(ident) && !text[..i].ends_with("module.") {
             continue;
         }
         let rest = &text[i + "exports.".len()..];
-        let name: String = rest.chars().take_while(|c| c.is_alphanumeric() || *c == '_' || *c == '$').collect();
+        let name: String = rest.chars().take_while(|c| ident(*c)).collect();
         let after = rest[name.len()..].trim_start();
         if !name.is_empty() && after.starts_with('=') && !after.starts_with("==") {
             names.push(name);
@@ -44,10 +45,8 @@ fn assigned(text: &str) -> Vec<String> {
     }
     for (i, _) in text.match_indices("Object.defineProperty(exports,") {
         let rest = text[i + "Object.defineProperty(exports,".len()..].trim_start();
-        if let Some(q) = rest.chars().next().filter(|c| *c == '"' || *c == '\'') {
-            if let Some(end) = rest[1..].find(q) {
-                names.push(rest[1..1 + end].to_string());
-            }
+        if let Some(name) = quoted(rest) {
+            names.push(name.to_string());
         }
     }
     names
@@ -61,31 +60,35 @@ fn reexports(text: &str) -> Vec<String> {
         let Some(rest) = rest.strip_prefix('=').filter(|r| !r.starts_with('=')) else { continue };
         let Some(rest) = rest.trim_start().strip_prefix("require(") else { continue };
         let rest = rest.trim_start();
-        if let Some(q) = rest.chars().next().filter(|c| *c == '"' || *c == '\'') {
-            if let Some(end) = rest[1..].find(q) {
-                let spec = &rest[1..1 + end];
-                if spec.starts_with('.') {
-                    out.push(spec.to_string());
-                }
-            }
+        if let Some(spec) = quoted(rest).filter(|s| s.starts_with('.')) {
+            out.push(spec.to_string());
         }
     }
     out
 }
 
-fn resolve(dir: &Path, rel: &str) -> Option<PathBuf> {
-    let base = dir.join(rel);
-    ["", ".js", ".cjs", "/index.js"].iter().map(|e| PathBuf::from(format!("{}{e}", base.display()))).find(|p| p.is_file())
+/// The string a quote at the start of `s` opens, to its closing quote
+fn quoted(s: &str) -> Option<&str> {
+    let q = s.chars().next().filter(|c| matches!(c, '"' | '\''))?;
+    s[1..].find(q).map(|end| &s[1..1 + end])
 }
 
-const RESERVED: &[&str] = &[
-    "default", "await", "break", "case", "catch", "class", "const", "continue", "debugger", "delete", "do", "else", "enum", "export", "extends", "false", "finally", "for", "function", "if", "implements",
-    "import", "in", "instanceof", "interface", "let", "new", "null", "package", "private", "protected", "public", "return", "static", "super", "switch", "this", "throw", "true", "try", "typeof", "var",
-    "void", "while", "with", "yield", "__esModule",
-];
+fn ident(c: char) -> bool {
+    c.is_alphanumeric() || matches!(c, '_' | '$')
+}
+
+/// `rel` as Node's require finds it from `dir`: the file, or with .js or .cjs, or the folder's index.js
+fn resolve(dir: &Path, rel: &str) -> Option<PathBuf> {
+    let base = dir.join(rel);
+    ["", ".js", ".cjs", "/index.js"].iter().map(|e| {
+        let mut p = base.clone().into_os_string();
+        p.push(e);
+        PathBuf::from(p)
+    }).find(|p| p.is_file())
+}
 
 fn is_binding(n: &str) -> bool {
-    n.chars().next().is_some_and(|c| c.is_alphabetic() || c == '_' || c == '$') && !RESERVED.contains(&n)
+    n.chars().next().is_some_and(|c| c.is_alphabetic() || c == '_' || c == '$') && n != "default" && n != "__esModule"
 }
 
 #[cfg(test)]

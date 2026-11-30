@@ -184,16 +184,17 @@ fn named_cjs_dynamic_files_stdin_and_exit_from_a_promise() {
     };
     w("node_modules/rt/package.json", r#"{ "name": "rt", "main": "index.js" }"#);
     w("node_modules/rt/index.js", "if (process.env.NODE_ENV === 'production') {\n  module.exports = require('./cjs/rt.production.js');\n} else {\n  module.exports = require('./cjs/rt.production.js');\n}\n");
-    w("node_modules/rt/cjs/rt.production.js", "exports.jsx = (t) => 'jsx:' + t;\nexports.Fragment = 'frag';\n");
+    w("node_modules/rt/cjs/rt.production.js", "exports.jsx = (t) => 'jsx:' + t;\nexports.Fragment = 'frag';\nexports.delete = 'del';\n");
     w("project/brief.ts", "export default { title: 'a brief' };\n");
     w("tool.ts", r#"
-import { jsx, Fragment } from "rt";
+// (a reserved word is a name too, as Node's interop gives it: node.rs exports each name by alias)
+import { jsx, Fragment, delete as del } from "rt";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 async function main(): Promise<number> {
   const brief = (await import(pathToFileURL(join(process.argv[2], "project/brief.ts")).href)).default;
-  console.log(JSON.stringify({ jsx: jsx("a"), Fragment, title: brief.title, stdin: readFileSync(0, "utf8") }));
+  console.log(JSON.stringify({ jsx: jsx("a"), Fragment, del, title: brief.title, stdin: readFileSync(0, "utf8") }));
   return 3;
 }
 main().then((c) => process.exit(c));
@@ -201,5 +202,5 @@ setTimeout(() => console.log("a timer after exit runs not"), 5);
 "#);
     let r = raea_native::js::run_node(&d.join("tool.ts"), &[d.display().to_string()], "edits".into(), Duration::from_secs(20));
     assert_eq!(r.exit, 3, "process.exit's code from a promise's callback: {}", r.stderr);
-    assert_eq!(r.stdout.trim(), r#"{"jsx":"jsx:a","Fragment":"frag","title":"a brief","stdin":"edits"}"#, "{}", r.stderr);
+    assert_eq!(r.stdout.trim(), r#"{"jsx":"jsx:a","Fragment":"frag","del":"del","title":"a brief","stdin":"edits"}"#, "{}", r.stderr);
 }

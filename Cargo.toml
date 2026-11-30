@@ -43,6 +43,8 @@ members = [
     "engine/bevy-world",
     "engine/bundle",
     "engine/cli",
+    "engine/cli/goal",
+    "engine/cli/refused",
     "engine/neural",
     "engine/light",
     "engine/modules",

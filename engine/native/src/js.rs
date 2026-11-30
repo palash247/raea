@@ -105,8 +105,9 @@ fn rewrite(url: &str, js: &str) -> String {
 /// resolves an import (node.rs), each module loaded as it's named; one that doesn't resolve fails as JavaScriptCore loads it
 fn rewrite_node(url: &str, js: &str) -> String {
     // the importing file's folder, with %20 and the like decoded and a query (`?v=2`) left off
-    let file = url::Url::parse(url).ok().filter(|u| u.scheme() == "file").and_then(|u| u.to_file_path().ok());
-    let dir = file.or_else(|| url.strip_prefix("file://").map(PathBuf::from)).and_then(|p| p.parent().map(Path::to_path_buf)).unwrap_or_else(|| PathBuf::from("/"));
+    let parsed = url::Url::parse(url).ok().filter(|u| u.scheme() == "file").and_then(|u| u.to_file_path().ok());
+    let file = parsed.or(url.strip_prefix("file://").map(PathBuf::from));
+    let dir = file.as_deref().and_then(Path::parent).unwrap_or(Path::new("/")).to_path_buf();
     raea_modules::rewrite_specifiers(url, js, |spec| {
         let refused = |e: String| format!("raea:refused/{}", url::form_urlencoded::byte_serialize(e.as_bytes()).collect::<String>());
         if let Some(name) = crate::node::builtin(spec) {

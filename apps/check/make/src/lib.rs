@@ -79,7 +79,9 @@ pub fn open_items(r: &Value) -> String {
         .filter(|x| x["level"] == "error")
         .map(|x| format!("{}{}: {}", x["check"].as_str().unwrap_or(""), x["file"].as_str().map(|f| format!(" {f}")).unwrap_or_default(), x["says"].as_str().unwrap_or("")))
         .collect();
-    items.extend(r["broke"].as_array().into_iter().flatten().map(|b| format!("{} broke: {}", b["check"].as_str().unwrap_or(""), b["says"].as_str().unwrap_or(""))));
+    for b in r["broke"].as_array().into_iter().flatten() {
+        items.push(format!("{} broke: {}", b["check"].as_str().unwrap_or(""), b["says"].as_str().unwrap_or("")));
+    }
     items.join("; ")
 }
 
