@@ -54,6 +54,9 @@ SKIP=(':!tools/legacy-names.sh' ':!docs/goal.feature' ':!docs/manual/whats-new/*
   ':!*harness/plan.ts' ':!*harness/plans.ts' ':!*cloud/test/plan.test.ts' ':!*scripts/migrate.ts' ':!*test/fixtures/runs-audit/*')
 # what an older raea prints, matched to say it's older
 OLDER='make status \\?\[DIR'
+# the old file the move keeps (host/plan.ts renames a plan.org to .raea/plan.org.was), as skills' generated files.md
+# lists what host/plan.ts names
+KEPT='plan\.org\.was'
 
 fail=0
 scan() {
@@ -64,7 +67,7 @@ scan() {
       [ -n "$hit" ] || continue
       printf 'FAIL legacy name: %s%s: "%s" is gone; say %s\n' "${dir:+$dir/}" "$(cut -d: -f1,2 <<<"$hit")" "$(grep -oE "$re" <<<"$hit" | head -1)" "$say"
       fail=1
-    done < <(git -C "${dir:-.}" grep -n -I -E $sub -e "$re" -- . "${SKIP[@]}" 2>/dev/null | grep -vE "$OLDER" || true)
+    done < <(git -C "${dir:-.}" grep -n -I -E $sub -e "$re" -- . "${SKIP[@]}" 2>/dev/null | grep -vE "$OLDER|$KEPT" || true)
   done
 }
 
